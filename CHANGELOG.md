@@ -1,5 +1,22 @@
 # Changelog
 
+## 2.2.0 (2026-12-17)
+
+**Changed**
+- Clearer and more consistent texts in the app and on the phone: shorter sentences, one name for each thing,
+  capitals where they belong, and messages that say what to do next.
+- New button names: *Light up* is now **Identify**, *Which lamp is where?* is **Set positions…**, *Get my
+  lamps* is **Import lamps** (under **Import from Tuya**), *Test the lamps* is **Run lamp test**, *Tuning mode*
+  is **Timing test**, *Normal light* is **Pause effects**, *Without lamps* is **Preview without lamps**,
+  *New colour* is **Next colour**, and *Start the show* is **Start show**. How colours are sent is now called
+  the **Control mode** (Colour, Control or Music). The timing buttons say what they are for: *Light is late*
+  (+10 ms, +50 ms) and *Light is early* (−10 ms, −50 ms).
+- The Music card and the event log show the program's patterns and effects in plain words (*Pattern: wave*,
+  *Low-pass filter*, *Countdown to the drop*) instead of internal names.
+- The Check page and the `check` command: clearer results and advice for every line.
+- A calmer look: flatter buttons, smaller corners, no glow on the logo and a solid start button.
+- README and pictures updated to the new names.
+
 ## 2.1.2 (2026-12-17)
 
 **Fixed**

@@ -107,6 +107,10 @@ def position_names(n):
 # --------------------------------------------------------------------------
 # background jobs (check, lamp test, getting the lamps from Tuya, analyzing a recording)
 # --------------------------------------------------------------------------
+def _lower_first(text):
+    return text[:1].lower() + text[1:]
+
+
 class Job:
     def __init__(self, kind, title):
         self.kind, self.title = kind, title
@@ -142,7 +146,7 @@ class Jobs:
     def start(self, kind, title, fn):
         with self.lock:
             if self.busy():
-                raise Busy(f"Wait until '{self.job.title}' is done.")
+                raise Busy(f"Wait until the {_lower_first(self.job.title)} is done.")
             job = self.job = self.last[kind] = Job(kind, title)
 
         def run():
@@ -281,13 +285,13 @@ class ShowRunner:
             lat = min(MAX_LATENCY_MS, max(0.0, float(cfg.get("latency_ms", 100.0))))
             gamma = float(cfg.get("gamma", 1.0))
             if opts.get("sim"):
-                lamps = [{"name": l.get("name") or f"lamp {i + 1}"} for i, l in
+                lamps = [{"name": l.get("name") or f"Lamp {i + 1}"} for i, l in
                          enumerate([l for l in read_lamps() if l.get("enabled", True)] or [{}] * 3)]
             else:
                 lamps = [l for l in read_lamps() if l.get("enabled", True)]
                 if not lamps:
-                    raise Busy("No lamps yet. Get your lamps on the Lamps page first, "
-                               "or tick 'Without lamps' to try the show on screen.")
+                    raise Busy("No lamps yet. Import your lamps on the Lamps page, "
+                               "or select 'Preview without lamps' to try the show on screen.")
             bulbs = [Bulb(l, dp, 10.0, sim=bool(opts.get("sim")), gamma=gamma) for l in lamps]
             self.bulbs = bulbs
             for b in bulbs:
@@ -679,7 +683,7 @@ class App(Dashboard):
 
     def start_show(self, opts):
         if self.jobs.busy():
-            raise Busy(f"Wait until '{self.jobs.job.title}' is done.")
+            raise Busy(f"Wait until the {_lower_first(self.jobs.job.title)} is done.")
         self.ident.release(calm=False)
         self.show.start(opts)
 
@@ -721,19 +725,19 @@ class App(Dashboard):
         return public_lamps(lamps)
 
     def identify(self, lamp_id):
-        self._need_stopped("light up a lamp")
+        self._need_stopped("identify a lamp")
         if self.jobs.busy():
-            raise Busy(f"Wait until '{self.jobs.job.title}' is done.")
+            raise Busy(f"Wait until the {_lower_first(self.jobs.job.title)} is done.")
         lamps = read_lamps()
         if lamp_id is not None and lamp_id not in {l["id"] for l in lamps}:
             raise ValueError("unknown lamp")
         usable = [l for l in lamps if l.get("ip") and l.get("key")]
         if not usable:
-            raise Busy("No lamp has an IP address and key yet. Get your lamps from Tuya first.")
+            raise Busy("No lamp has an IP address and key yet. Import your lamps from Tuya first.")
         if lamp_id is not None and lamp_id not in {l["id"] for l in usable}:
             if not by_id(lamps)[lamp_id].get("key"):
-                raise Busy("This lamp has no key yet. Get your lamps from Tuya again.")
-            raise Busy("This lamp has no IP address yet. Type it in (your router shows it), save, and try again.")
+                raise Busy("This lamp has no key yet. Import your lamps from Tuya again.")
+            raise Busy("This lamp has no IP address yet. Enter it (your router lists it), save, and try again.")
         self.ident.light(usable, lamp_id, load_settings().get("dp", "colour"))
 
     def calibrate_positions(self, places, of, rename):
@@ -787,7 +791,7 @@ class App(Dashboard):
         if kind == "test":
             lamps = [l for l in read_lamps() if l.get("enabled", True)]
             if not lamps:
-                raise Busy("No lamps to test. Get your lamps first.")
+                raise Busy("No lamps to test. Import your lamps first.")
 
             def fn(job):
                 return checks.lamp_test(lamps, load_settings().get("dp", "colour"), out=job.log, speed_s=3.0,
@@ -817,7 +821,7 @@ class App(Dashboard):
                             "Private network in Windows (on a public one the firewall blocks the search)? "
                             "You can also type the IP address (your router shows it).")
                 return {"lamps": public_lamps(lamps), "missing_ip": missing}
-            return self.jobs.start("tuya", "Getting your lamps", fn)
+            return self.jobs.start("tuya", "Lamp import", fn)
         if kind == "analyze":
             path = body.get("path")
             if not isinstance(path, str) or not path.strip():
@@ -856,7 +860,7 @@ class App(Dashboard):
                           "marks_score": summ.get("marks_score")}
                 job.log(f"Done in {res['meta']['elapsed']:.0f} s. Report: {out}")
                 return result
-            return self.jobs.start("analyze", "Analyzing " + os.path.basename(path), fn)
+            return self.jobs.start("analyze", "Analysis of " + os.path.basename(path), fn)
         raise ValueError(f"unknown job: {kind}")
 
     def open_report(self, path):

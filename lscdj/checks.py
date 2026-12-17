@@ -15,6 +15,10 @@ TUYA_PORT = 6668
 MARKS = {"ok": "OK  ", "warn": "WARN", "bad": "FAIL", "info": "    "}
 
 
+def plural(n, word):
+    return f"{n} {word}" + ("" if n == 1 else "s")
+
+
 class Results:
     """Collects check results; with `out` (e.g. print) every line is also printed right away."""
 
@@ -41,8 +45,8 @@ class Results:
 
     def summary(self):
         if self.problems:
-            return f"{self.problems} problem(s) found. Fix the FAIL lines above, then run check again."
-        return "Everything looks ready." + (f" ({self.warnings} warning(s))" if self.warnings else "")
+            return f"{plural(self.problems, 'problem')} found. Fix the FAIL lines above and run the check again."
+        return "Ready for a set." + (f" {plural(self.warnings, 'warning')}." if self.warnings else "")
 
 
 def tcp_reachable(ip, port=TUYA_PORT, timeout=1.5):
@@ -59,14 +63,15 @@ def check_lamp(l):
     ip = l.get("ip") or ""
     name = l.get("name") or l.get("id", "lamp")
     if not ip:
-        return name, "bad", "no IP address in the lamp list (look it up in your router)"
+        return name, "bad", "No IP address. Look it up in your router and enter it on the Lamps page."
     ok, ms, err = tcp_reachable(ip)
     if not ok:
-        return name, "bad", f"{ip} not reachable ({err}). Switched on? Same network? IP changed?"
+        return name, "bad", (f"{ip} does not respond ({err}). Check that the lamp is switched on and on the same "
+                             "network, and that its IP address has not changed.")
     try:
         import tinytuya
     except ImportError:
-        return name, "warn", f"{ip} reachable in {ms:.0f} ms (tinytuya missing, key not checked)"
+        return name, "warn", f"{ip} responds in {ms:.0f} ms. Key not checked: tinytuya is not installed."
     try:
         d = tinytuya.Device(l["id"], address=ip, local_key=l.get("key", ""), version=float(l.get("version") or 3.3))
         d.set_socketTimeout(2.0)
@@ -82,16 +87,16 @@ def check_lamp(l):
         return name, "bad", f"{ip}: {e}"
     if not isinstance(st, dict) or "Error" in st:
         err = st.get("Error") if isinstance(st, dict) else "no answer"
-        return name, "bad", (f"{ip} answers, but: {err}. Wrong key or version? Get the lamps from Tuya again "
-                             "(keys change when a lamp is re-paired in the app).")
-    return name, "ok", f"{ip} v{l.get('version') or '3.3'}, key OK, answers in {rtt:.0f} ms"
+        return name, "bad", (f"{ip} responds, but reports: {err}. The key or protocol version is probably wrong. "
+                             "Import the lamps from Tuya again (a lamp gets a new key when it is paired again).")
+    return name, "ok", f"{ip}, protocol {l.get('version') or '3.3'}, key OK, responds in {rtt:.0f} ms"
 
 
 def check_audio(res, timeout=4.0, input_name=None, input_loopback=None):
     try:
         import soundcard as sc
     except Exception as e:
-        res.line("audio (soundcard)", "bad", f"cannot load soundcard: {e}")
+        res.line("Audio", "bad", f"The soundcard package cannot be loaded: {e}")
         return
     from .audio import find_input, windows_audio     # here, not at the top: it needs numpy, checked above
     result = {}
@@ -100,7 +105,7 @@ def check_audio(res, timeout=4.0, input_name=None, input_loopback=None):
         if input_name:
             dev = find_input(sc, input_name, input_loopback)
             if dev is None:
-                result["err"] = f"the chosen input '{input_name}' was not found"
+                result["err"] = f"the selected input '{input_name}' was not found. Choose another one under Settings."
                 return
             result["name"] = dev.name
         else:
@@ -124,14 +129,14 @@ def check_audio(res, timeout=4.0, input_name=None, input_loopback=None):
     th.start()
     th.join(timeout)
     name = result.get("name", "?")
-    label = "audio input" if input_name else "audio loopback"
+    label = "Audio input" if input_name else "System sound"
     if "err" in result:
         res.line(label, "bad", f"{name}: {result['err']}")
     elif "db" not in result:
-        res.line(label, "warn", f"{name}: no data within {timeout:.0f} s "
-                                "(normal on some PCs when nothing is playing)")
+        res.line(label, "warn", f"{name}: no sound data within {timeout:.0f} s. This is normal on some PCs "
+                                "when nothing is playing.")
     elif result["db"] < -70:
-        res.line(label, "ok", f"{name}: works, but silent now (play something to see a level)")
+        res.line(label, "ok", f"{name}: works. Silent at the moment; play music to see the level.")
     else:
         res.line(label, "ok", f"{name}: works, level {result['db']:.0f} dB")
 
@@ -142,47 +147,50 @@ def collect(res, lamps_path=LAMPS, port=None, lamps=True, audio=True):
     py = sys.version_info
     res.line("Python", "ok" if py >= (3, 8) else "bad",
              f"{platform.python_version()} ({platform.architecture()[0]}) on {platform.system()} {platform.release()}"
-             + ("" if py >= (3, 8) else "  -> Python 3.8 or newer is needed"))
+             + ("" if py >= (3, 8) else ". Python 3.8 or newer is needed."))
     for mod, need, hint in (("numpy", True, ""), ("tinytuya", True, ""), ("soundcard", True, "live audio"),
-                            ("qrcode", False, "optional: QR code for your phone (install.bat installs it)")):
+                            ("qrcode", False, "Optional, for the QR code of the phone remote. install.bat "
+                                              "installs it.")):
         try:
             m = __import__(mod)
             res.line(mod, "ok", getattr(m, "__version__", getattr(m, "version", "")) or "installed")
         except Exception as e:
             if need:
-                res.line(mod, "bad", f"missing ({e.__class__.__name__}) -> double-click install.bat "
-                                     "(or: pip install -r requirements.txt)")
+                res.line(mod, "bad", f"Not installed ({e.__class__.__name__}). Double-click install.bat "
+                                     "(or run: pip install -r requirements.txt).")
             else:
                 res.line(mod, "info", hint)
-    res.line("ffmpeg", "info", "found (mp3/flac/m4a can be analyzed)" if shutil.which("ffmpeg")
-             else "optional: not found (only needed to analyze mp3/flac/m4a; WAV always works)")
+    res.line("ffmpeg", "info", "Found: MP3, FLAC and M4A files can be analyzed." if shutil.which("ffmpeg")
+             else "Optional, not found. Only needed to analyze MP3, FLAC or M4A files; WAV always works.")
 
     res.group("Files")
     if not os.path.exists(SETTINGS) and (os.path.exists(OLD_SETTINGS) or os.path.exists(OLD_LAMPS)):
-        res.line("v1.0.0 files", "info", f"{OLD_SETTINGS}/{OLD_LAMPS} found: taken over at the next start")
+        res.line("v1.0.0 files", "info", f"{OLD_SETTINGS} and {OLD_LAMPS} found. They are converted at the "
+                                         "next start.")
     cfg = load_settings()
     if os.path.exists(SETTINGS):
-        res.line(SETTINGS, "ok", f"latency {cfg.get('latency_ms', 100)} ms, mode {cfg.get('dp', 'colour')}, "
-                                 f"style {cfg.get('style', 'mix')}, colours {cfg.get('theme', 'auto')}")
+        res.line(SETTINGS, "ok", f"Timing {cfg.get('latency_ms', 100)} ms, control mode {cfg.get('dp', 'colour')}, "
+                                 f"style {cfg.get('style', 'mix')}, colour theme {cfg.get('theme', 'auto')}")
     else:
-        res.line(SETTINGS, "info", "not there yet (made after the first run; defaults are used)")
+        res.line(SETTINGS, "info", "Not created yet; the defaults are used. It is made at the first run.")
     lamp_path = lamps_path if os.path.exists(lamps_path) or lamps_path != LAMPS else \
         (OLD_LAMPS if os.path.exists(OLD_LAMPS) else LAMPS)
     enabled = []
     if not os.path.exists(lamp_path):
-        res.line(lamp_path, "bad", "not found -> get your lamps first (app: Lamps page; command: setup)")
+        res.line(lamp_path, "bad", "Not found. Import your lamps first: Lamps page in the app, or the setup command.")
     else:
         try:
             with open(lamp_path, encoding="utf-8") as f:
                 data = json.load(f)
             enabled = [l for l in data if isinstance(l, dict) and l.get("enabled", True)]
             res.line(lamp_path, "ok" if enabled else "bad",
-                     f"{len(enabled)} lamp(s) enabled" if enabled else "no lamps enabled")
+                     f"{plural(len(enabled), 'lamp')} enabled" if enabled
+                     else "No lamps enabled. Enable at least one on the Lamps page.")
         except ValueError as e:
-            res.line(lamp_path, "bad", f"not valid JSON: {e}")
+            res.line(lamp_path, "bad", f"Not valid JSON: {e}")
 
     if enabled and lamps:
-        res.group("Lamps (in this order: left to right)")
+        res.group("Lamps (left to right)")
         results = [None] * len(enabled)
 
         def worker(i, l):
@@ -194,7 +202,7 @@ def collect(res, lamps_path=LAMPS, port=None, lamps=True, audio=True):
             t.join(8.0)
         for i, r in enumerate(results):
             if r is None:
-                res.line(enabled[i].get("name", f"lamp {i + 1}"), "bad", "no answer within 8 s")
+                res.line(enabled[i].get("name", f"Lamp {i + 1}"), "bad", "No answer within 8 s.")
             else:
                 res.line(*r)
 
@@ -203,13 +211,14 @@ def collect(res, lamps_path=LAMPS, port=None, lamps=True, audio=True):
         check_audio(res, input_name=cfg.get("input") or None, input_loopback=cfg.get("input_loopback"))
 
     if port is not None:
-        res.group("Dashboard")
+        res.group("Phone remote")
         s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         try:
             s.bind(("0.0.0.0", port))
-            res.line(f"port {port}", "ok", "free")
+            res.line(f"Port {port}", "ok", "Free")
         except OSError:
-            res.line(f"port {port}", "warn", "in use (LSC DJ Sync already running? or use --web-port)")
+            res.line(f"Port {port}", "warn", "In use. Is LSC DJ Sync already running? Otherwise choose another "
+                                         "port with --web-port.")
         finally:
             s.close()
     return res

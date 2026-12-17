@@ -8,14 +8,15 @@
 <style>
   :root {
     --bg: #0b0d12; --side: #0f1218; --card: #141821; --card2: #1a1f2b; --line: #262c3b; --text: #e8ecf4;
-    --muted: #8b94a8; --accent: #7c8cff; --ok: #22c55e; --warn: #f59e0b; --bad: #ef4444; --radius: 16px;
+    --muted: #8b94a8; --accent: #7c8cff; --ok: #22c55e; --warn: #f59e0b; --bad: #ef4444; --radius: 12px;
   }
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
     font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
   a { color: #aab6ff; }
   [hidden] { display: none !important; }
-  .shell { display: grid; grid-template-columns: 228px 1fr; min-height: 100%; }
+  .shell { display: grid; grid-template-columns: 228px 1fr; min-height: 100%;
+    background: linear-gradient(to right, var(--side) 0 227px, var(--line) 227px 228px, transparent 228px); }
   aside { background: var(--side); border-right: 1px solid var(--line); padding: 18px 14px; display: flex;
     flex-direction: column; gap: 18px; position: sticky; top: 0; height: 100vh; }
   .brand { display: flex; align-items: center; gap: 11px; padding: 2px 6px 6px; }
@@ -23,12 +24,12 @@
   .brand small { color: var(--muted); font-size: 12px; }
   .logo { display: flex; gap: 4px; }
   .logo i { width: 11px; height: 11px; border-radius: 50%; display: block; }
-  .logo i:nth-child(1) { background: #ff5d73; box-shadow: 0 0 10px #ff5d73; }
-  .logo i:nth-child(2) { background: #ffb547; box-shadow: 0 0 10px #ffb547; margin-top: -5px; }
-  .logo i:nth-child(3) { background: #7c8cff; box-shadow: 0 0 10px #7c8cff; }
+  .logo i:nth-child(1) { background: #ff5d73; }
+  .logo i:nth-child(2) { background: #ffb547; }
+  .logo i:nth-child(3) { background: #7c8cff; }
   nav { display: flex; flex-direction: column; gap: 4px; }
   nav button { display: flex; align-items: center; gap: 11px; width: 100%; text-align: left; background: transparent;
-    border: 1px solid transparent; color: #c7cdda; padding: 10px 12px; border-radius: 11px; font-size: 15px;
+    border: 1px solid transparent; color: #c7cdda; padding: 9px 12px; border-radius: 8px; font-size: 15px;
     min-height: 0; }
   nav button svg { width: 19px; height: 19px; flex: none; opacity: .85; }
   nav button:hover { background: #161a24; }
@@ -49,10 +50,10 @@
   .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 14px; }
   .span2 { grid-column: span 2; }
   @media (max-width: 980px) { .grid, .grid3 { grid-template-columns: 1fr; } .span2 { grid-column: auto; }
-    .shell { grid-template-columns: 1fr; } aside { position: static; height: auto; flex-direction: row; flex-wrap: wrap; }
+    .shell { grid-template-columns: 1fr; background: none; } aside { position: static; height: auto; flex-direction: row; flex-wrap: wrap; }
     nav { flex-direction: row; flex-wrap: wrap; } .navfoot { margin: 0 0 0 auto; flex-direction: row; } }
   button { font: inherit; color: var(--text); background: var(--card2); border: 1px solid var(--line);
-    border-radius: 12px; padding: 9px 14px; cursor: pointer; min-height: 40px; }
+    border-radius: 8px; padding: 8px 14px; cursor: pointer; min-height: 38px; }
   button:hover { border-color: #3a4258; }
   button:active { transform: translateY(1px); }
   button:disabled { opacity: .45; cursor: default; transform: none; }
@@ -60,26 +61,26 @@
   button.primary:hover { border-color: #5563c2; }
   button.danger { background: #3a1820; border-color: #6a2a36; }
   button.ghost { background: transparent; }
-  button.mini { min-height: 32px; padding: 5px 10px; font-size: 13px; border-radius: 9px; }
+  button.mini { min-height: 32px; padding: 5px 10px; font-size: 13px; border-radius: 7px; }
   .row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
   .hint { color: var(--muted); font-size: 13.5px; margin: 4px 0 0; }
   .muted { color: var(--muted); }
   input[type=text], input[type=password], input[type=number], select {
     font: inherit; color: var(--text); background: #10131a; border: 1px solid var(--line); border-radius: 10px;
-    padding: 9px 11px; min-height: 40px; width: 100%; }
+    padding: 8px 11px; min-height: 38px; width: 100%; border-radius: 8px; }
   input:focus, select:focus, button:focus-visible { outline: 2px solid #4f5fd0; outline-offset: 1px; }
   label.field { display: block; margin-top: 12px; }
   label.field > span { display: block; font-size: 13px; color: var(--muted); margin-bottom: 6px; }
   .check { display: flex; gap: 11px; align-items: flex-start; margin-top: 12px; cursor: pointer; }
   .check input { width: 19px; height: 19px; margin: 2px 0 0; accent-color: var(--accent); flex: none; }
   .check small { display: block; color: var(--muted); font-size: 12.5px; }
-  .seg { display: flex; background: #10131a; border: 1px solid var(--line); border-radius: 12px; padding: 3px; gap: 3px; }
-  .seg button { flex: 1; border: 0; background: transparent; padding: 7px 6px; min-height: 36px; border-radius: 9px;
+  .seg { display: flex; background: #10131a; border: 1px solid var(--line); border-radius: 9px; padding: 3px; gap: 3px; }
+  .seg button { flex: 1; border: 0; background: transparent; padding: 7px 6px; min-height: 34px; border-radius: 6px;
     font-size: 14px; }
   .seg button[aria-pressed="true"] { background: #2b3350; color: #fff; }
   .themes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
-  .theme { padding: 7px 6px 8px; border-radius: 12px; text-align: center; font-size: 12px; min-height: 0; }
-  .theme .sw { height: 20px; border-radius: 7px; margin-bottom: 5px; }
+  .theme { padding: 7px 6px 8px; border-radius: 8px; text-align: center; font-size: 12.5px; min-height: 0; }
+  .theme .sw { height: 18px; border-radius: 4px; margin-bottom: 5px; }
   .theme[aria-pressed="true"] { border-color: #fff; box-shadow: 0 0 0 1px #fff inset; }
   .toggle { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; }
   .toggle .t small { display: block; color: var(--muted); font-size: 12.5px; }
@@ -105,14 +106,16 @@
   .lname i { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 6px; background: #4a5266; }
   .lname i.ok { background: var(--ok); } .lname i.bad { background: var(--bad); }
   .control { display: flex; flex-direction: column; }
-  .bigstate { font-size: 22px; font-weight: 750; }
+  .bigstate { font-size: 21px; font-weight: 700; }
   .bigstate.on { color: #7ee2a8; }
-  .startbtn { margin-top: 14px; min-height: 56px; font-size: 18px; font-weight: 700; border-radius: 14px;
-    background: linear-gradient(180deg, #3346c9, #2a3aa8); border-color: #4b5ee0; }
-  .startbtn.stop { background: linear-gradient(180deg, #a52a3a, #8a2030); border-color: #c4404f; }
-  .err { margin-top: 12px; background: #2a1418; border: 1px solid #5a2430; color: #ffb4bd; border-radius: 12px;
+  .startbtn { margin-top: 14px; min-height: 50px; font-size: 17px; font-weight: 650; border-radius: 9px;
+    background: #3043c4; border-color: #4357d8; }
+  .startbtn:hover { background: #3449d0; }
+  .startbtn.stop { background: #9d2b3b; border-color: #b8394b; }
+  .startbtn.stop:hover { background: #a93042; }
+  .err { margin-top: 12px; background: #2a1418; border: 1px solid #5a2430; color: #ffb4bd; border-radius: 8px;
     padding: 10px 12px; font-size: 14px; }
-  .note { margin-top: 12px; background: #141c2e; border: 1px solid #2a3758; color: #c3ccf0; border-radius: 12px;
+  .note { margin-top: 12px; background: #141c2e; border: 1px solid #2a3758; color: #c3ccf0; border-radius: 8px;
     padding: 10px 12px; font-size: 14px; }
   .chip { font-weight: 750; font-size: 13px; padding: 5px 11px; border-radius: 99px; letter-spacing: .6px;
     text-transform: uppercase; background: #2a3142; }
@@ -134,7 +137,8 @@
   .cells i.done { background: #3a4462; } .cells i.on { background: var(--accent); }
   .big { font-size: 34px; font-weight: 750; font-variant-numeric: tabular-nums; }
   .big small { font-size: 15px; color: var(--muted); font-weight: 500; margin-left: 3px; }
-  .tbtns { display: grid; grid-template-columns: 1fr auto auto; gap: 8px; align-items: center; margin: 6px 0; }
+  .tbtns { display: grid; grid-template-columns: 1fr 86px 86px; gap: 8px; align-items: center; margin: 6px 0; }
+  .tbtns button { white-space: nowrap; padding: 8px 6px; }
   .tbtns small { display: block; color: var(--muted); font-size: 12px; }
   .log { list-style: none; margin: 0; padding: 0; max-height: 260px; overflow: auto; font-size: 13.5px; }
   .log li { display: flex; gap: 10px; padding: 6px 2px; border-bottom: 1px solid #1d2230; }
@@ -150,7 +154,7 @@
   .lamprows { display: flex; flex-direction: column; gap: 8px; }
   #lampsList { --lcols: 34px 1.3fr 1fr 48px 82px 54px 84px 76px; }
   .lrow { display: grid; grid-template-columns: var(--lcols); gap: 10px; align-items: center;
-    background: #11151d; border: 1px solid var(--line); border-radius: 12px; padding: 8px 10px; }
+    background: #11151d; border: 1px solid var(--line); border-radius: 9px; padding: 8px 10px; }
   .lrow.lit { border-color: #f5d76e; box-shadow: 0 0 0 1px #f5d76e inset, 0 0 22px rgba(245, 215, 110, .18); }
   .lrow.off { opacity: .55; }
   .lrow .pos { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font-weight: 750;
@@ -161,7 +165,7 @@
   .lhead { display: grid; grid-template-columns: var(--lcols); gap: 10px; padding: 0 10px 2px;
     color: var(--muted); font-size: 12px; }
   .lit-banner { margin-top: 12px; display: flex; align-items: center; gap: 12px; background: #2a2510; border: 1px solid #5c5020;
-    color: #f8e7a8; padding: 10px 12px; border-radius: 12px; }
+    color: #f8e7a8; padding: 10px 12px; border-radius: 8px; }
   .steps { margin: 0; padding-left: 20px; color: #c7cdda; font-size: 14px; }
   .steps li { margin: 6px 0; }
   .steps b { color: #fff; }
@@ -180,7 +184,7 @@
   td.num { font-variant-numeric: tabular-nums; color: #c7cdda; }
   .tiles { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; margin-top: 12px; }
   @media (max-width: 980px) { .tiles { grid-template-columns: repeat(3, 1fr); } }
-  .tile { background: #11151d; border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; }
+  .tile { background: #11151d; border: 1px solid var(--line); border-radius: 9px; padding: 10px 12px; }
   .tile .l { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .6px; }
   .tile .v { font-size: 22px; font-weight: 750; margin-top: 2px; }
   .tile .s { color: var(--muted); font-size: 12.5px; }
@@ -193,14 +197,14 @@
   .icon { width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 800; }
   .i-ok { background: #123a25; color: #7ee2a8; } .i-warn { background: #4a3109; color: #ffc46b; }
   .i-bad { background: #4c1414; color: #ff9b9b; } .i-info { background: #222a3d; color: #9aa4b8; }
-  .verdict { margin-top: 14px; padding: 12px 14px; border-radius: 12px; font-weight: 650; }
+  .verdict { margin-top: 14px; padding: 12px 14px; border-radius: 8px; font-weight: 600; }
   .verdict.good { background: #10291b; border: 1px solid #1e5a37; color: #9ff0c0; }
   .verdict.badv { background: #2a1418; border: 1px solid #5a2430; color: #ffb4bd; }
 
   /* settings */
   .inputs { display: flex; flex-direction: column; gap: 6px; }
   .opt { display: flex; gap: 11px; align-items: flex-start; padding: 9px 11px; border: 1px solid var(--line);
-    border-radius: 11px; background: #11151d; cursor: pointer; }
+    border-radius: 8px; background: #11151d; cursor: pointer; }
   .opt input { margin-top: 3px; accent-color: var(--accent); }
   .opt small { display: block; color: var(--muted); font-size: 12.5px; }
   .tag { font-size: 11px; text-transform: uppercase; letter-spacing: .6px; color: var(--muted); border: 1px solid var(--line);
@@ -208,8 +212,9 @@
 
   /* calibration dialog */
   .overlay { position: fixed; inset: 0; background: rgba(5, 7, 10, .72); display: grid; place-items: center; z-index: 20; }
-  .dialog { width: min(620px, 92vw); background: var(--card); border: 1px solid #333b52; border-radius: 18px; padding: 22px;
+  .dialog { width: min(620px, 92vw); background: var(--card); border: 1px solid #333b52; border-radius: 12px; padding: 22px;
     box-shadow: 0 20px 60px rgba(0, 0, 0, .5); }
+  .card h2 .fname { text-transform: none; letter-spacing: 0; color: var(--text); font-weight: 600; margin-left: 6px; }
   .dialog h2 { font-size: 20px; text-transform: none; letter-spacing: .1px; color: var(--text); margin: 0 0 6px; }
   .posbtns { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 16px; }
   .posbtns button { min-height: 64px; font-size: 17px; font-weight: 700; }
@@ -217,7 +222,7 @@
   .stepdots i { width: 26px; height: 6px; border-radius: 99px; background: #262c3b; }
   .stepdots i.done { background: #4f5fd0; } .stepdots i.on { background: #f5d76e; }
   .toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%) translateY(80px); background: #222a3d;
-    border: 1px solid #39425c; padding: 10px 16px; border-radius: 12px; transition: transform 200ms, opacity 200ms;
+    border: 1px solid #39425c; padding: 10px 16px; border-radius: 8px; transition: transform 200ms, opacity 200ms;
     font-size: 14px; opacity: 0; pointer-events: none; z-index: 30; max-width: 80vw; }
   .toast.show { transform: translateX(-50%) translateY(0); opacity: 1; }
   .gate { max-width: 440px; margin: 18vh auto; padding: 22px; }
@@ -227,20 +232,20 @@
 <body>
 <div class="gate card" id="gate" hidden>
   <h2>Open LSC DJ Sync</h2>
-  <p class="hint">Use the link that LSC DJ Sync shows in its black window, or type the code (the part after <b>?k=</b>).</p>
-  <input type="text" id="gateIn" autocomplete="off" spellcheck="false" placeholder="code" style="margin:12px 0">
+  <p class="hint">Use the link shown in the LSC DJ Sync console window, or enter the access code (the part after <b>?k=</b>).</p>
+  <input type="text" id="gateIn" autocomplete="off" spellcheck="false" placeholder="Access code" style="margin:12px 0">
   <button class="primary" id="gateBtn">Open</button>
 </div>
 
 <div class="bye" id="bye" hidden>
   <h1>LSC DJ Sync has stopped</h1>
-  <p class="muted">You can close this window. Double-click start.bat to open it again.</p>
+  <p class="muted">You can close this window. Run start.bat to start it again.</p>
 </div>
 
 <div class="shell" id="shell" hidden>
   <aside>
     <div class="brand"><div class="logo"><i></i><i></i><i></i></div>
-      <div><b>LSC DJ Sync</b><small>version __VERSION__</small></div></div>
+      <div><b>LSC DJ Sync</b><small>Version __VERSION__</small></div></div>
     <nav id="nav">
       <button data-page="show"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M10 8.5v7l6-3.5z" fill="currentColor" stroke="none"/></svg>Show</button>
       <button data-page="lamps"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2V16h5v-.1c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z"/></svg>Lamps</button>
@@ -249,8 +254,8 @@
       <button data-page="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Settings</button>
     </nav>
     <div class="navfoot">
-      <div class="status" id="navStatus"><i></i><span>Show stopped</span></div>
-      <button class="ghost" id="quit">Quit LSC DJ Sync</button>
+      <div class="status" id="navStatus"><i></i><span>Stopped</span></div>
+      <button class="ghost" id="quit">Quit</button>
     </div>
   </aside>
 
@@ -258,20 +263,19 @@
     <!-- ============================ SHOW ============================ -->
     <section class="page" id="page-show">
       <div class="pagehead"><h1>Show</h1>
-        <p>Start the show and play your music. Everything is automatic: the program hears the beat, the buildups
-          and the drops, and moves your lamps along.</p></div>
+        <p>The lamps follow the music playing on this PC. Beat, buildups and drops are detected automatically.</p></div>
       <div class="hero">
         <div class="stage" id="stage"></div>
         <div class="card control">
           <div class="bigstate" id="showState">Ready</div>
           <div class="hint" id="showSub"></div>
-          <button class="startbtn" id="startBtn">Start the show</button>
+          <button class="startbtn" id="startBtn">Start show</button>
           <label class="check"><input type="checkbox" id="optRecord"><span>Record this set
-            <small>to analyze it afterwards (about 300 MB per hour)</small></span></label>
-          <label class="check"><input type="checkbox" id="optSim"><span>Without lamps
-            <small>the light only on this screen, to try it out</small></span></label>
+            <small>Saved as WAV for analysis, about 300 MB per hour</small></span></label>
+          <label class="check"><input type="checkbox" id="optSim"><span>Preview without lamps
+            <small>Shows the light on this screen only</small></span></label>
           <label class="check"><input type="checkbox" id="optSafe"><span>Safe mode
-            <small>at most 3 flashes per second</small></span></label>
+            <small>No more than 3 flashes per second</small></span></label>
           <div class="err" id="showErr" hidden></div>
           <div class="note" id="showRec" hidden></div>
         </div>
@@ -279,8 +283,8 @@
 
       <div class="grid">
         <section class="card">
-          <h2>Now in the music</h2>
-          <div id="nowIdle" class="placeholder">Start the show to see what the program hears.</div>
+          <h2>Music</h2>
+          <div id="nowIdle" class="placeholder">Tempo, key and the part of the track appear here while the show runs.</div>
           <div id="nowLive" hidden>
             <div class="row"><span class="chip" id="mode">--</span><span class="fx" id="fx"></span>
               <span style="margin-left:auto" class="big"><span id="bpm">--</span><small>BPM</small></span></div>
@@ -297,38 +301,37 @@
         <section class="card">
           <h2>Timing</h2>
           <div class="row"><div class="big"><span id="lat">--</span><small>ms ahead of the beat</small></div></div>
-          <p class="hint">Play a track with a clear kick and watch the lamps. In tuning mode they only flash white
-            on the beat.</p>
-          <div class="tbtns"><div>Light comes <b>after</b> the kick<small>send earlier</small></div>
-            <button data-lat="10">+10</button><button data-lat="50">+50</button></div>
-          <div class="tbtns"><div>Light comes <b>before</b> the kick<small>send later</small></div>
-            <button data-lat="-10">−10</button><button data-lat="-50">−50</button></div>
-          <div class="toggle"><div class="t">Tuning mode<small>only a white flash on every beat (starts the show)</small></div>
-            <button class="switch" id="calib" aria-pressed="false" aria-label="Tuning mode"></button></div>
+          <p class="hint">Play a track with a clear kick and compare the lamps with the kick.</p>
+          <div class="tbtns"><div>Light is late</div>
+            <button data-lat="10">+10 ms</button><button data-lat="50">+50 ms</button></div>
+          <div class="tbtns"><div>Light is early</div>
+            <button data-lat="-10">−10 ms</button><button data-lat="-50">−50 ms</button></div>
+          <div class="toggle"><div class="t">Timing test<small>A white flash on every beat. Starts the show if needed.</small></div>
+            <button class="switch" id="calib" aria-pressed="false" aria-label="Timing test"></button></div>
         </section>
 
         <section class="card">
           <h2>Light</h2>
           <label class="field" style="margin-top:0"><span>Style</span><div class="seg" id="style"></div></label>
-          <label class="field"><span>Colours</span><div class="themes" id="themes"></div></label>
-          <div class="field" style="margin-top:12px"><span class="muted" style="font-size:13px">Maximum brightness:
-            <b id="maxv">100%</b></span><input type="range" id="maxb" min="5" max="100" step="5" value="100"></div>
-          <div class="row" style="margin-top:6px"><button id="newColor">New colour</button></div>
-          <div class="toggle"><div class="t">Normal light<small>pause the show: calm warm light, the music keeps being followed</small></div>
-            <button class="switch" id="pause" aria-pressed="false" aria-label="Normal light"></button></div>
+          <label class="field"><span>Colour theme</span><div class="themes" id="themes"></div></label>
+          <div class="field" style="margin-top:12px"><span class="muted" style="font-size:13px">Maximum brightness
+            <b id="maxv" style="float:right">100%</b></span><input type="range" id="maxb" min="5" max="100" step="5" value="100"></div>
+          <div class="row" style="margin-top:6px"><button id="newColor">Next colour</button></div>
+          <div class="toggle"><div class="t">Pause effects<small>Steady warm light. The music analysis keeps running.</small></div>
+            <button class="switch" id="pause" aria-pressed="false" aria-label="Pause effects"></button></div>
         </section>
 
         <section class="card">
-          <h2>What happened</h2>
-          <ul class="log" id="log"><li><span class="hint">Nothing yet…</span></li></ul>
+          <h2>Event log</h2>
+          <ul class="log" id="log"><li><span class="hint">No events yet.</span></li></ul>
         </section>
 
         <section class="card span2" id="phoneCard">
-          <h2>On your phone</h2>
-          <div class="phone"><img id="qr" alt="QR code for the phone dashboard" hidden>
-            <div><p style="margin:0 0 6px">Scan the code with your phone's camera (same wifi as this PC) to see and
-              control the show from the DJ booth.</p><code id="phoneUrl"></code>
-              <p class="hint">If Windows asks about the firewall, allow "Private networks".</p></div></div>
+          <h2>Phone remote</h2>
+          <div class="phone"><img id="qr" alt="QR code for the phone remote" hidden>
+            <div><p style="margin:0 0 6px">Scan the code with your phone's camera to follow and control the show from
+              the DJ booth. The phone must be on the same Wi-Fi network as this PC.</p><code id="phoneUrl"></code>
+              <p class="hint">If Windows Firewall asks, allow access on private networks.</p></div></div>
         </section>
       </div>
     </section>
@@ -336,27 +339,28 @@
     <!-- ============================ LAMPS ============================ -->
     <section class="page" id="page-lamps" hidden>
       <div class="pagehead"><h1>Lamps</h1>
-        <p>Your lamps in the order they stand in the room, from left to right. With three lamps the middle one does
-          the bass and the outer two the mid and high sounds.</p></div>
+        <p>The lamps from left to right, as they stand in the room. With three lamps, the middle one follows the
+          bass and the outer two the mids and highs.</p></div>
 
       <section class="card">
-        <h2>Your lamps</h2>
-        <div id="lampsEmpty" class="placeholder" hidden>No lamps yet. Get them from your Tuya account below: it takes
+        <h2>Lamps</h2>
+        <div id="lampsEmpty" class="placeholder" hidden>No lamps yet. Import them from your Tuya account below; it takes
           about a minute.</div>
         <div id="lampsList" hidden>
-          <div class="lhead"><span>#</span><span>Name</span><span>IP address</span><span>Version</span>
-            <span>Delay (ms)</span><span>On</span><span></span><span></span></div>
+          <div class="lhead"><span>#</span><span>Name</span><span>IP address</span><span>Protocol</span>
+            <span>Delay (ms)</span><span>Enabled</span><span></span><span></span></div>
           <div class="lamprows" id="lampRows"></div>
           <div class="lit-banner" id="litBanner" hidden><span id="litText"></span>
-            <button class="mini" id="litOff" style="margin-left:auto">All lamps back to normal</button></div>
+            <button class="mini" id="litOff" style="margin-left:auto">End identify</button></div>
           <div class="row" style="margin-top:14px">
-            <button class="primary" id="calStart">Which lamp is where? (calibrate)</button>
-            <button id="lampsTest">Test the lamps</button>
+            <button class="primary" id="calStart">Set positions…</button>
+            <button id="lampsTest">Run lamp test</button>
             <button id="lampsSave" disabled>Save changes</button>
             <span class="hint" id="lampsDirty"></span>
           </div>
-          <p class="hint">"Light up" makes one lamp bright white and the others dark, so you can see which one it is.
-            "Delay" holds back a lamp that reacts faster than the others.</p>
+          <p class="hint"><b>Identify</b> lights one lamp white and turns the others off. <b>Set positions</b> does this
+            for every lamp and puts them in order. <b>Delay</b> holds back a lamp that responds faster than the
+            others; the lamp test suggests a value.</p>
         </div>
         <div id="testBox" hidden>
           <div class="progress indet" id="testProg"><div></div></div>
@@ -366,32 +370,32 @@
       </section>
 
       <section class="card" style="margin-top:14px">
-        <h2>Get your lamps from Tuya</h2>
+        <h2>Import from Tuya</h2>
         <div class="twocol">
           <div>
-            <p style="margin-top:0">LSC lamps are Tuya lamps. To control them directly over wifi the program needs a
-              secret key per lamp, which only the Tuya cloud knows. You fetch them once with a free Tuya developer
-              account:</p>
+            <p style="margin-top:0">LSC lamps are Tuya devices. To control them over Wi-Fi, the program needs the local
+              key of each lamp, which is stored in the Tuya cloud. You get access with a free Tuya developer account,
+              once:</p>
             <ol class="steps">
-              <li>Put the lamps in the <b>Smart Life</b> app (not LSC Smart Connect: that account can't be linked).</li>
-              <li>Make a free account on <b>platform.tuya.com</b> (account type: skip).</li>
+              <li>Add the lamps to the <b>Smart Life</b> app. An LSC Smart Connect account can't be linked.</li>
+              <li>Create a free account at <b>platform.tuya.com</b>. Skip the question about the account type.</li>
               <li><b>Cloud → Development → Create Cloud Project</b>: development method <b>Smart Home</b>, data center
-                <b>Central Europe</b> (Netherlands, Belgium). In the tab <b>Service API</b>, <b>IoT Core</b> and
+                <b>Central Europe</b> (Netherlands, Belgium). Under <b>Service API</b>, <b>IoT Core</b> and
                 <b>Authorization Token Management</b> must be listed.</li>
               <li>In the project: <b>Devices → Link Tuya App Account → Add App Account</b> (Automatic, Read Only
-                Status), then scan the QR code with Smart Life: <b>Me</b> tab, scan icon at the top right.</li>
-              <li>Copy the <b>Access ID</b> and <b>Access Secret</b> from the <b>Overview</b> tab into the boxes here.</li>
+                Status). Scan the QR code in Smart Life: <b>Me</b> tab, scan icon at the top right.</li>
+              <li>Copy the <b>Access ID</b> and <b>Access Secret</b> from the <b>Overview</b> tab into the fields here.</li>
             </ol>
-            <p class="hint">No lamps found, or an error? The message below says what to do. Step by step with
-              pictures and the usual problems: README, chapter "Get the keys of your lamps".</p>
+            <p class="hint">Errors come with advice on what to do. Full guide with screenshots: README, section
+              "Get the keys of your lamps".</p>
           </div>
           <div>
-            <label class="field" style="margin-top:0"><span>Access ID (also called Client ID)</span>
+            <label class="field" style="margin-top:0"><span>Access ID / Client ID</span>
               <input type="text" id="tuyaId" autocomplete="off" spellcheck="false"></label>
-            <label class="field"><span>Access Secret (Client Secret)</span>
+            <label class="field"><span>Access Secret / Client Secret</span>
               <input type="password" id="tuyaSecret" autocomplete="off" spellcheck="false"></label>
-            <label class="field"><span>Data center of your cloud project</span><select id="tuyaRegion"></select></label>
-            <div class="row" style="margin-top:14px"><button class="primary" id="tuyaGo">Get my lamps</button>
+            <label class="field"><span>Data center</span><select id="tuyaRegion"></select></label>
+            <div class="row" style="margin-top:14px"><button class="primary" id="tuyaGo">Import lamps</button>
               <span class="hint" id="tuyaSaved"></span></div>
             <div id="tuyaBox" hidden>
               <div class="progress indet" id="tuyaProg"><div></div></div>
@@ -405,21 +409,20 @@
 
     <!-- ============================ ANALYZE ============================ -->
     <section class="page" id="page-analyze" hidden>
-      <div class="pagehead"><h1>Analyze a recording</h1>
-        <p>See what the program does with a whole set, in a few minutes: the tempo, every buildup and drop, and a
-          preview where you play the recording and watch the lamps. In the report you can also check the beats by ear
-          and mark drops the program missed.</p></div>
+      <div class="pagehead"><h1>Analyze</h1>
+        <p>Run a recorded set through the light show in a few minutes: tempo, buildups and drops, and a preview of the
+          lamps. In the report you can check the beats by ear and mark drops that were missed.</p></div>
       <section class="card">
-        <h2>Choose a recording</h2>
+        <h2>Recording</h2>
         <div class="row">
-          <button class="primary" id="chooseFile">Choose a file…</button>
-          <button id="openRecFolder">Open the recordings folder</button>
-          <span class="hint">WAV always works; mp3, flac and m4a need ffmpeg.</span>
+          <button class="primary" id="chooseFile">Choose file…</button>
+          <button id="openRecFolder">Open recordings folder</button>
+          <span class="hint">WAV is always supported. MP3, FLAC and M4A need ffmpeg.</span>
         </div>
         <div class="row" id="pathRow" style="margin-top:12px" hidden>
-          <input type="text" id="pathIn" placeholder="Or paste the path of a file, e.g. C:\Users\you\Music\set.wav"
+          <input type="text" id="pathIn" placeholder="Path of a recording, for example C:\Users\you\Music\set.wav"
             style="flex:1"><button id="pathGo">Analyze</button></div>
-        <p class="hint">Record a set by ticking "Record this set" on the Show page before you start.</p>
+        <p class="hint">To record a set, select <b>Record this set</b> on the Show page before you start.</p>
       </section>
 
       <section class="card" id="anaJob" style="margin-top:14px" hidden>
@@ -433,15 +436,15 @@
         <h2 id="anaResTitle">Result</h2>
         <div class="tiles" id="anaTiles"></div>
         <p class="hint" id="anaDrops"></p>
-        <div class="row" style="margin-top:12px"><button class="primary" id="openReport">Open the report</button>
-          <span class="hint">In the report: press Play and switch on <b>Beat click</b> to hear a tick on every beat
-            the program found; mark missed or false drops.</span></div>
+        <div class="row" style="margin-top:12px"><button class="primary" id="openReport">Open report</button>
+          <span class="hint">In the report, press Play and turn on <b>Beat click</b> to hear the detected beats. Mark
+            missed or false drops there.</span></div>
       </section>
 
       <section class="card" style="margin-top:14px">
-        <h2>Your recordings</h2>
+        <h2>Recordings</h2>
         <div id="recEmpty" class="placeholder" hidden>No recordings yet.</div>
-        <table id="recTable" hidden><thead><tr><th>Recording</th><th>Date</th><th>Length</th><th>Size</th><th></th></tr></thead>
+        <table id="recTable" hidden><thead><tr><th>File</th><th>Date</th><th>Length</th><th>Size</th><th></th></tr></thead>
           <tbody id="recRows"></tbody></table>
       </section>
     </section>
@@ -449,10 +452,10 @@
     <!-- ============================ CHECK ============================ -->
     <section class="page" id="page-check" hidden>
       <div class="pagehead"><h1>Check</h1>
-        <p>Is everything ready for a set? This checks Python and the packages, your settings, every lamp (reachable?
-          key right? how fast?) and the sound.</p></div>
+        <p>Checks Python and the packages, the settings, every lamp (reachable, correct key, response time) and the
+          audio input.</p></div>
       <section class="card">
-        <div class="row"><button class="primary" id="checkGo">Run the check</button>
+        <div class="row"><button class="primary" id="checkGo">Run check</button>
           <span class="hint" id="checkWhen"></span></div>
         <div class="progress indet" id="checkProg" hidden><div></div></div>
         <div id="checkOut"></div>
@@ -462,38 +465,38 @@
     <!-- ============================ SETTINGS ============================ -->
     <section class="page" id="page-settings" hidden>
       <div class="pagehead"><h1>Settings</h1>
-        <p>Saved right away and used every time you start the show. Style, colours, brightness and timing are on the
+        <p>Changes are saved immediately and apply to every show. Style, colours, brightness and timing are on the
           Show page.</p></div>
       <div class="grid">
         <section class="card">
-          <h2>Sound</h2>
-          <p class="hint" style="margin-top:0">Where the program listens. Normally: what you hear on this PC.</p>
-          <div class="inputs" id="inputs" style="margin-top:10px"><div class="placeholder">Looking for sound devices…</div></div>
-          <div class="row" style="margin-top:10px"><button class="mini" id="inputsRefresh">Look again</button></div>
-          <p class="hint">rekordbox with an ASIO driver takes the sound card for itself. Then turn on
-            <b>PC MASTER OUT</b> in rekordbox, or choose your controller's input here.</p>
+          <h2>Audio input</h2>
+          <p class="hint" style="margin-top:0">The sound the program analyzes. Normally everything that plays on this PC.</p>
+          <div class="inputs" id="inputs" style="margin-top:10px"><div class="placeholder">Searching for audio devices…</div></div>
+          <div class="row" style="margin-top:10px"><button class="mini" id="inputsRefresh">Rescan</button></div>
+          <p class="hint">rekordbox with an ASIO driver takes over the sound card. Turn on <b>PC MASTER OUT</b> in
+            rekordbox, or select the input of your controller here.</p>
         </section>
         <section class="card">
           <h2>Lamp control</h2>
-          <label class="field" style="margin-top:0"><span>How colours are sent</span><div class="seg" id="dp"></div></label>
-          <p class="hint">colour: the lamps fade a little by themselves (smooth). control and music: jump right away
-            (tighter on the beat). Try them in tuning mode and keep the tightest.</p>
+          <label class="field" style="margin-top:0"><span>Control mode</span><div class="seg" id="dp"></div></label>
+          <p class="hint"><b>Colour</b>: the lamps fade smoothly to each new colour. <b>Control</b> and <b>Music</b>:
+            colours change instantly, tighter on the beat. Compare them with the timing test on the Show page.</p>
           <label class="field"><span>Brightness curve</span><div class="seg" id="gamma">
-            <button data-v="1">Linear</button><button data-v="2">Even to the eye</button></div></label>
-          <p class="hint">Even to the eye: dimming looks just as smooth near the top as near the bottom. Try it if
-            the light barely seems to change in loud parts.</p>
-          <h2 style="margin-top:22px">Every show</h2>
-          <div class="toggle" style="margin-top:0"><div class="t">Safe mode<small>at most 3 flashes per second</small></div>
+            <button data-v="1">Linear</button><button data-v="2">Perceptual</button></div></label>
+          <p class="hint"><b>Perceptual</b>: brightness steps look equally large over the whole range. Try it if loud
+            parts look flat.</p>
+          <h2 style="margin-top:22px">Defaults for every show</h2>
+          <div class="toggle" style="margin-top:0"><div class="t">Safe mode<small>No more than 3 flashes per second</small></div>
             <button class="switch" id="setSafe" aria-pressed="false" aria-label="Safe mode"></button></div>
-          <div class="toggle"><div class="t">Record every set<small>saved in the recordings folder</small></div>
+          <div class="toggle"><div class="t">Record every set<small>Saved in the recordings folder</small></div>
             <button class="switch" id="setRecord" aria-pressed="false" aria-label="Record every set"></button></div>
         </section>
         <section class="card span2">
-          <h2>Program</h2>
+          <h2>About</h2>
           <div class="kv" style="margin-top:0"><span>Version</span><b>__VERSION__</b>
             <span>Folder</span><span><code id="folder"></code></span>
-            <span>Phone</span><span><code id="phoneUrl2"></code></span></div>
-          <div class="row" style="margin-top:12px"><button id="openFolder">Open the program folder</button></div>
+            <span>Phone remote</span><span><code id="phoneUrl2"></code></span></div>
+          <div class="row" style="margin-top:12px"><button id="openFolder">Open program folder</button></div>
         </section>
       </div>
     </section>
@@ -504,19 +507,18 @@
 <div class="overlay" id="cal" hidden>
   <div class="dialog">
     <div id="calAsk">
-      <h2>Which lamp is lit now?</h2>
+      <h2>Set lamp positions</h2>
       <div class="stepdots" id="calDots"></div>
-      <p class="hint" id="calHint">One lamp is bright white, the others are dark. Look at your lamps and click where
-        the white one stands.</p>
+      <p class="hint" id="calHint">One lamp is lit white and the others are off. Select where the white lamp stands.</p>
       <div class="posbtns" id="calPos"></div>
-      <div class="row" style="margin-top:14px"><button class="ghost" id="calNone">I don't see a lamp light up</button>
+      <div class="row" style="margin-top:14px"><button class="ghost" id="calNone">No lamp is lit</button>
         <button class="ghost" id="calCancel" style="margin-left:auto">Cancel</button></div>
     </div>
     <div id="calDone" hidden>
-      <h2>Done</h2>
+      <h2>Lamp positions</h2>
       <p class="hint">From left to right:</p>
       <ol class="steps" id="calList"></ol>
-      <label class="check"><input type="checkbox" id="calRename" checked><span>Name the lamps after their place
+      <label class="check"><input type="checkbox" id="calRename" checked><span>Rename the lamps after their position
         <small id="calRenameHint"></small></span></label>
       <div class="row" style="margin-top:16px"><button class="primary" id="calSave">Save</button>
         <button class="ghost" id="calCancel2">Cancel</button></div>
@@ -545,6 +547,31 @@ function mmss(t) { t = Math.max(0, Math.floor(t)); const h = Math.floor(t / 3600
 function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
 function hexToRgb(h) { const n = parseInt(h.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; }
 function sizeStr(b) { return b > 1e9 ? (b / 1e9).toFixed(1) + " GB" : Math.round(b / 1e6) + " MB"; }
+function plural(n, word) { return `${n} ${word}${n === 1 ? "" : "s"}`; }
+function label(v) { return String(v).charAt(0).toUpperCase() + String(v).slice(1); }
+const cap = label;
+const LEVEL_TEXT = { LOW: "Low", MID: "Mid", HIGH: "High" };
+const FX_TEXT = { "flash on the beat": "White flash on every beat", "silence before drop": "Dark before the drop",
+  "silence": "Silence", "ambient": "Calm light", "ambient (vocals)": "Calm light, follows the vocals",
+  "groove without bass": "Bass is out", "LOW-PASS": "Low-pass filter", "DROP: impact": "Impact",
+  "calibrating": "Timing test" };
+// the show's internal labels ("groove HIGH: wave", "effect: roll", ...) as short, readable text
+function fxText(fx) {
+  if (!fx) return "";
+  if (FX_TEXT[fx]) return FX_TEXT[fx];
+  let m = / -> (countdown|swell)$/.exec(fx);
+  if (m) return m[1] === "countdown" ? "Countdown to the drop" : "Final swell";
+  if ((m = /^effect: (.+)$/.exec(fx))) return `Effect: ${m[1]}`;
+  if ((m = /^(?:groove \w+|DROP): (.+)$/.exec(fx))) return `Pattern: ${m[1]}`;
+  return /^[a-z-]+$/.test(fx) ? `Pattern: ${fx}` : cap(fx);
+}
+// event log lines in sentence case, without an unknown key
+function evText(t) {
+  t = String(t || "").replace(/^DROP\b/, "Drop").replace(", key --", "")
+    .replace(/level (LOW|MID|HIGH)/, (_, l) => `level ${LEVEL_TEXT[l].toLowerCase()}`);
+  return FX_TEXT[t] || cap(t);
+}
+function modeText(s) { return s.mode === "calibrate" ? "Timing test" : (s.mode_name || s.mode || "--"); }
 function dateStr(t) { const d = new Date(t * 1000); return d.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) +
   " " + d.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" }); }
 
@@ -552,7 +579,7 @@ async function api(path, body) {
   const opt = body === undefined ? {} : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) };
   let r;
   try { r = await fetch(`${path}${path.includes("?") ? "&" : "?"}k=${encodeURIComponent(token)}`, opt); }
-  catch (e) { throw new Error("No connection to LSC DJ Sync. Is its black window still open?"); }
+  catch (e) { throw new Error("No connection to LSC DJ Sync. Is its console window still open?"); }
   const j = await r.json().catch(() => ({}));
   if (r.status === 403 && !S) { showGate(); }
   if (!r.ok) throw new Error(j.error || `Error ${r.status}`);
@@ -586,7 +613,7 @@ function seg(el, opts, onPick) {
   el.innerHTML = "";
   for (const o of opts) {
     const b = document.createElement("button");
-    b.textContent = o; b.dataset.v = o; b.setAttribute("aria-pressed", "false"); b.type = "button";
+    b.textContent = label(o); b.dataset.v = o; b.setAttribute("aria-pressed", "false"); b.type = "button";
     b.onclick = () => onPick(o); el.appendChild(b);
   }
 }
@@ -596,7 +623,7 @@ function setPressed(container, value) {
 async function setLive(cmd, okMsg) {
   try {
     const j = await api("/api/set", cmd);
-    if (okMsg !== null) toast(okMsg || (j.applied === "saved" ? "Saved for the next show" : "Done"));
+    if (okMsg !== null) toast(okMsg || (j.applied === "saved" ? "Saved for the next show" : "Applied"));
     poll();
   } catch (e) { toast(e.message); }
 }
@@ -607,12 +634,12 @@ function buildStatic() {
   for (const [name, hues] of Object.entries(THEMES)) {
     const b = document.createElement("button");
     b.className = "theme"; b.dataset.v = name; b.type = "button"; b.setAttribute("aria-pressed", "false");
-    b.innerHTML = `<div class="sw" style="background:${themeSwatch(hues)}"></div>${name}`;
+    b.innerHTML = `<div class="sw" style="background:${themeSwatch(hues)}"></div>${esc(label(name))}`;
     b.onclick = () => setLive({ theme: name }); th.appendChild(b);
   }
   document.querySelectorAll("[data-lat]").forEach((b) => b.onclick = () => setLive({ latency_delta: Number(b.dataset.lat) }, null));
   $("pause").onclick = () => setLive({ pause: $("pause").getAttribute("aria-pressed") !== "true" }, null);
-  $("newColor").onclick = () => setLive({ new_colour: true }, "New colour on its way");
+  $("newColor").onclick = () => setLive({ new_colour: true }, "Changing to the next colour");
   $("calib").onclick = () => {
     const on = $("calib").getAttribute("aria-pressed") !== "true";
     if (!S || !S.show.running) { if (on) startShow({ calibrate: true }); return; }
@@ -655,8 +682,8 @@ function renderStage(lamps, liveMode) {
   const st = $("stage");
   if (!lamps.length) {
     lampCount = -1;
-    st.innerHTML = `<div class="empty">No lamps yet.<br>Get them on the <a href="#lamps" id="toLamps">Lamps</a> page, or tick
-      "Without lamps" to try the show on screen.</div>`;
+    st.innerHTML = `<div class="empty">No lamps yet.<br>Import them on the <a href="#lamps" id="toLamps">Lamps</a> page, or
+      select <b>Preview without lamps</b> to try the show on screen.</div>`;
     const a = $("toLamps"); if (a) a.onclick = (e) => { e.preventDefault(); showPage("lamps"); };
     return;
   }
@@ -671,7 +698,7 @@ function renderStage(lamps, liveMode) {
     if (liveMode) bulbStyle(bulb, l.rgb, l.v); else { bulb.style.background = "#10131a"; bulb.style.boxShadow = "none"; }
     el.querySelector(".lname i").className = liveMode ? (l.ok ? "ok" : "bad") : "";
     const rtt = liveMode && l.ok && l.rtt != null ? ` · ${l.rtt} ms` : "";
-    el.querySelector(".lname span").textContent = (l.name || `lamp ${i + 1}`) + rtt;
+    el.querySelector(".lname span").textContent = (l.name || `Lamp ${i + 1}`) + rtt;
     el.title = liveMode && !l.ok ? `${l.name}: ${l.err || "not connected"}` : (l.name || "");
   });
 }
@@ -679,9 +706,9 @@ function renderStage(lamps, liveMode) {
 function renderLive(s) {
   live = s;
   $("bpm").textContent = s.bpm ? s.bpm.toFixed(1) : "--";
-  $("mode").textContent = s.mode_name || s.mode || "--"; $("mode").className = `chip m-${s.mode}`;
-  $("fx").textContent = s.fx || "";
-  $("key").textContent = s.key || "--"; $("level").textContent = s.level || "--";
+  $("mode").textContent = modeText(s); $("mode").className = `chip m-${s.mode}`;
+  $("fx").textContent = fxText(s.fx);
+  $("key").textContent = s.key || "--"; $("level").textContent = LEVEL_TEXT[s.level] || s.level || "--";
   $("energy").style.width = `${Math.round(100 * Math.max(0, Math.min(1, s.energy || 0)))}%`;
   const dots = $("beats").children;
   for (let i = 0; i < 4; i++) dots[i].classList.toggle("on", i === s.beat_in_bar && s.bpm > 0);
@@ -694,9 +721,9 @@ function renderLive(s) {
   const sig = ev.map((e) => e.t + e.text).join("|");
   if (log.dataset.sig !== sig) {
     log.dataset.sig = sig;
-    log.innerHTML = ev.length ? "" : `<li><span class="hint">Nothing yet…</span></li>`;
+    log.innerHTML = ev.length ? "" : `<li><span class="hint">No events yet.</span></li>`;
     for (const e of ev) { const li = document.createElement("li");
-      li.innerHTML = `<time>${mmss(e.t)}</time><span class="k-${esc(e.kind)}">${esc(e.text)}</span>`; log.appendChild(li); }
+      li.innerHTML = `<time>${mmss(e.t)}</time><span class="k-${esc(e.kind)}">${esc(evText(e.text))}</span>`; log.appendChild(li); }
   }
 }
 function renderControls(st, dp) {
@@ -719,13 +746,13 @@ function connectStream() {
 function renderShow() {
   const sh = S.show, running = sh.running || sh.starting;
   const enabled = S.lamps.filter((l) => l.enabled);
-  $("showState").textContent = sh.starting ? "Starting…" : sh.running ? (sh.calibrate ? "Tuning the timing" : "The show is running") : "Ready";
+  $("showState").textContent = sh.starting ? "Starting…" : sh.running ? (sh.calibrate ? "Timing test" : "Running") : "Ready";
   $("showState").className = "bigstate" + (sh.running ? " on" : "");
-  const inp = S.settings.input ? S.settings.input : "what you hear on this PC";
+  const inp = S.settings.input ? S.settings.input : "system sound";
   $("showSub").textContent = sh.running
-    ? `${sh.sim ? "On screen only" : sh.lamps + " lamp(s)"} · since ${new Date(sh.since * 1000).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })} · sound: ${inp}`
-    : `${enabled.length ? enabled.length + " lamp(s)" : "No lamps yet"} · sound: ${inp}`;
-  $("startBtn").textContent = running ? "Stop the show" : "Start the show";
+    ? `${sh.sim ? "Preview, no lamps" : plural(sh.lamps, "lamp")} · since ${new Date(sh.since * 1000).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })} · input: ${inp}`
+    : `${enabled.length ? plural(enabled.length, "lamp") : "No lamps yet"} · input: ${inp}`;
+  $("startBtn").textContent = running ? "Stop show" : "Start show";
   $("startBtn").classList.toggle("stop", running);
   ["optRecord", "optSim", "optSafe"].forEach((id) => $(id).disabled = running);
   $("showErr").hidden = !sh.error; $("showErr").textContent = sh.error || "";
@@ -738,8 +765,8 @@ function renderShow() {
   }
   const ns = $("navStatus");
   ns.className = "status " + (sh.running ? "live" : (S.job && S.job.state === "running") ? "busy" : "");
-  ns.querySelector("span").textContent = sh.running ? "Show running" : (S.job && S.job.state === "running") ? S.job.title + "…" : "Show stopped";
-  $("phoneUrl").textContent = S.phone || "(no network found)"; $("phoneUrl2").textContent = S.phone || "-";
+  ns.querySelector("span").textContent = sh.running ? "Show running" : (S.job && S.job.state === "running") ? S.job.title + " running" : "Stopped";
+  $("phoneUrl").textContent = S.phone || "No network connection found"; $("phoneUrl2").textContent = S.phone || "-";
   $("folder").textContent = S.folder || "";
 }
 
@@ -769,13 +796,13 @@ function renderLampsPage() {
       const st = stat[l.id];
       r.className = "lrow" + (S.identify === l.id ? " lit" : "") + (l.enabled ? "" : " off");
       r.innerHTML = `<div class="pos ${st ? (st.ok ? "ok" : st.err ? "bad" : "") : ""}"
-        title="${st && st.err ? esc("Can't reach this lamp: " + st.err) : st && st.ok ? "connected" : "place in the row"}">${i + 1}</div>
-        <input type="text" value="${esc(l.name)}" data-k="name" aria-label="name">
-        <input type="text" value="${esc(l.ip)}" data-k="ip" placeholder="not found" aria-label="IP address">
+        title="${st && st.err ? esc("Not reachable: " + st.err) : st && st.ok ? "Connected" : "Position"}">${i + 1}</div>
+        <input type="text" value="${esc(l.name)}" data-k="name" aria-label="Name">
+        <input type="text" value="${esc(l.ip)}" data-k="ip" placeholder="Not found" aria-label="IP address">
         <span class="ver">v${esc(l.version)}</span>
-        <input type="number" min="0" max="500" step="5" value="${l.delay_ms}" data-k="delay_ms" aria-label="delay in ms">
-        <button class="switch" aria-pressed="${l.enabled}" data-k="enabled" aria-label="on"></button>
-        <button class="mini" data-act="light">${S.identify === l.id ? "Lit" : "Light up"}</button>
+        <input type="number" min="0" max="500" step="5" value="${l.delay_ms}" data-k="delay_ms" aria-label="Delay in ms">
+        <button class="switch" aria-pressed="${l.enabled}" data-k="enabled" aria-label="Enabled"></button>
+        <button class="mini" data-act="light">Identify</button>
         <span class="arrows"><button class="mini" data-act="up" ${i === 0 ? "disabled" : ""} aria-label="move left">▲</button>
           <button class="mini" data-act="down" ${i === lamps.length - 1 ? "disabled" : ""} aria-label="move right">▼</button></span>`;
       r.querySelectorAll("input").forEach((inp) => inp.oninput = () => {
@@ -791,20 +818,20 @@ function renderLampsPage() {
   const lit = S.lamps.find((l) => l.id === S.identify), litSt = lit && stat[lit.id];
   $("litBanner").hidden = !S.identify;
   $("litText").textContent = !lit ? "" : litSt && !litSt.ok && litSt.err
-    ? `Can't reach "${lit.name}" (${litSt.err}). Is it switched on, and is the IP address right?`
-    : `"${lit.name}" is bright white now, the others are dark.`;
+    ? `Can't reach "${lit.name}" (${litSt.err}). Check that it is switched on and that the IP address is correct.`
+    : `"${lit.name}" is lit white. The other lamps are off.`;
   updateDirty();
   const showOn = S.show.running || S.show.starting;
   ["calStart", "lampsTest"].forEach((id) => $(id).disabled = showOn || lamps.length === 0);
   const acc = S.tuya && S.tuya.access_id;
-  $("tuyaSaved").textContent = acc ? "Your secret from last time is saved." : "";
-  $("tuyaSecret").placeholder = acc ? "leave empty to use the saved one" : "";
+  $("tuyaSaved").textContent = acc ? "The secret of the last import is saved." : "";
+  $("tuyaSecret").placeholder = acc ? "Leave empty to use the saved secret" : "";
   if (acc && !$("tuyaId").value) $("tuyaId").value = acc;
   if (S.tuya && S.tuya.region && !$("tuyaRegion").dataset.set) { $("tuyaRegion").value = S.tuya.region; $("tuyaRegion").dataset.set = "1"; }
 }
 function updateDirty() {
   const d = lampsDirty(); $("lampsSave").disabled = !d;
-  $("lampsDirty").textContent = d ? "Not saved yet" : "";
+  $("lampsDirty").textContent = d ? "Unsaved changes" : "";
 }
 async function identify(id) {
   if (S.show.running) { toast("Stop the show first."); return; }
@@ -824,7 +851,7 @@ let cal = null;
 $("calStart").onclick = async () => {
   if (lampsDirty()) { toast("Save your changes first."); return; }
   const lamps = S.lamps.filter((l) => l.ip && l.has_key);
-  if (!lamps.length) { toast("No lamp has an IP address and key yet. Get your lamps from Tuya first."); return; }
+  if (!lamps.length) { toast("No lamp has an IP address and key yet. Import your lamps from Tuya first."); return; }
   cal = { lamps, i: 0, places: new Array(lamps.length).fill(null) };
   $("cal").hidden = false; $("calAsk").hidden = false; $("calDone").hidden = true;
   calStep();
@@ -837,7 +864,7 @@ function calStep() {
   $("calPos").style.gridTemplateColumns = `repeat(${Math.min(n, 4)}, 1fr)`;
   $("calPos").innerHTML = names.map((nm, p) => `<button data-p="${p}" ${taken.has(p) ? "disabled" : ""}>${esc(nm)}</button>`).join("");
   $("calPos").querySelectorAll("button").forEach((b) => b.onclick = () => { cal.places[cal.i] = Number(b.dataset.p); cal.i++; calStep(); });
-  $("calHint").textContent = `Lamp ${cal.i + 1} of ${n} is bright white now, the others are dark. Where does the white one stand?`;
+  $("calHint").textContent = `Lamp ${cal.i + 1} of ${n} is lit white and the others are off. Where does the white lamp stand?`;
   act("/api/lamps/identify", { id: cal.lamps[cal.i].id }).then((j) => { if (!j) calClose(); });
 }
 function placeNames(n) {
@@ -852,15 +879,15 @@ function calFinish() {
   const unseen = cal.lamps.filter((_, k) => cal.places[k] == null);
   cal.placed = placed;
   $("calList").innerHTML = placed.map(([l, p]) => `<li><b>${esc(names[p])}</b>: ${esc(l.name)}</li>`).join("") +
-    (unseen.length ? `<li class="muted">not seen: ${unseen.map((l) => esc(l.name)).join(", ")} (these go to the end of the list;
-      check that they are switched on)</li>` : "");
-  $("calRenameHint").textContent = `the names become ${placed.map(([, p]) => names[p]).join(", ")}`;
+    (unseen.length ? `<li class="muted">Not seen: ${unseen.map((l) => esc(l.name)).join(", ")}. These lamps move to the end
+      of the list. Check that they are switched on.</li>` : "");
+  $("calRenameHint").textContent = `New names: ${placed.map(([, p]) => names[p]).join(", ")}`;
   $("calSave").disabled = !placed.length;
   $("calAsk").hidden = true; $("calDone").hidden = false;
 }
 $("calSave").onclick = async () => {
   const j = await act("/api/lamps/positions", { places: cal.placed.map(([l, p]) => [l.id, p]), of: cal.lamps.length,
-    rename: $("calRename").checked }, "Saved: the lamps are in their place");
+    rename: $("calRename").checked }, "Lamp positions saved");
   if (j) { calClose(); editLamps = null; await poll(); renderLampsPage(); }
 };
 function calClose() { $("cal").hidden = true; act("/api/lamps/release", {}); cal = null; }
@@ -895,9 +922,9 @@ function renderJob(job) {
     $("checkProg").hidden = !running; $("checkGo").disabled = running;
     $("checkOut").innerHTML = job.result ? checkHtml(job.result) : running ? `<div class="joblog">${esc(job.lines.join("\n"))}</div>` :
       (job.error ? `<div class="err">${esc(job.error)}</div>` : "");
-    if (job.result) $("checkWhen").textContent = `Checked in ${job.seconds} s`;
+    if (job.result) $("checkWhen").textContent = `Completed in ${job.seconds} s`;
   } else if (job.kind === "analyze") {
-    $("anaJob").hidden = !running && !job.error; $("anaTitle").textContent = job.title;
+    $("anaJob").hidden = !running && !job.error; $("anaTitle").innerHTML = fileTitle("Analysis", job.title);
     const p = job.progress; $("anaProg").classList.toggle("indet", p == null);
     $("anaProg").firstChild.style.width = p == null ? "" : `${Math.round(p * 100)}%`;
     $("anaPct").textContent = p == null ? "" : `${Math.round(p * 100)}%`;
@@ -909,9 +936,9 @@ function renderJob(job) {
 $("anaCancel").onclick = () => act("/api/job/cancel", {});
 function testTable(res) {
   const rows = Object.entries(res).map(([name, r]) => `<tr><td>${esc(name)}</td><td>${r.ok ? '<span class="icon i-ok">✓</span>' : `<span class="icon i-bad">!</span> ${esc(r.err)}`}</td>
-    <td class="num">${r.rtt != null ? r.rtt + " ms" : "-"}</td><td class="num">${r.rate != null ? r.rate + " /s" : "-"}</td>
-    <td class="num">${r.delay_tip ? "delay " + r.delay_tip + " ms" : ""}</td></tr>`).join("");
-  return `<table style="margin-top:12px"><thead><tr><th>Lamp</th><th>Colours</th><th>Response</th><th>Speed</th><th>Tip</th></tr></thead><tbody>${rows}</tbody></table>`;
+    <td class="num">${r.rtt != null ? r.rtt + " ms" : "-"}</td><td class="num">${r.rate != null ? r.rate + " per s" : "-"}</td>
+    <td class="num">${r.delay_tip ? r.delay_tip + " ms" : "-"}</td></tr>`).join("");
+  return `<table style="margin-top:12px"><thead><tr><th>Lamp</th><th>Colours</th><th>Response time</th><th>Updates</th><th>Suggested delay</th></tr></thead><tbody>${rows}</tbody></table>`;
 }
 function checkHtml(r) {
   const groups = [];
@@ -919,32 +946,37 @@ function checkHtml(r) {
   const icon = { ok: "✓", warn: "!", bad: "✕", info: "i" };
   return groups.map((g) => `<div class="cgroup"><h3>${esc(g.name)}</h3>` + g.items.map((it) =>
     `<div class="citem"><span class="icon i-${it.status}">${icon[it.status]}</span><b>${esc(it.label)}</b><span class="${it.status === "info" ? "muted" : ""}">${esc(it.detail)}</span></div>`).join("") + "</div>").join("") +
-    `<div class="verdict ${r.problems ? "badv" : "good"}">${r.problems ? `${r.problems} problem(s): fix the red lines and run the check again.` : "Everything looks ready for a set." + (r.warnings ? ` (${r.warnings} warning(s))` : "")}</div>`;
+    `<div class="verdict ${r.problems ? "badv" : "good"}">${r.problems ? `${plural(r.problems, "problem")} found. Fix the items marked red and run the check again.` : "Ready for a set." + (r.warnings ? ` ${plural(r.warnings, "warning")}.` : "")}</div>`;
 }
 $("checkGo").onclick = () => startJob("check", {});
 
 // ---------------------------------------------------------------- analyze
 let lastResult = null;
+// "Analysis of set.wav" as a card title: the word in capitals like every card title, the file name as it is
+function fileTitle(word, title) {
+  const m = /^\S+ of (.+)$/.exec(title || "");
+  return m ? `${esc(word)} <span class="fname">${esc(m[1])}</span>` : esc(title || word);
+}
 function showResult(r) {
   lastResult = r; const s = r.summary || {};
-  $("anaResult").hidden = false; $("anaResTitle").textContent = r.name;
-  const parts = Object.entries(s.time_per_part || {}).sort((a, b) => b[1] - a[1]).slice(0, 2).map(([k, v]) => `${k} ${Math.round(v)}%`).join(", ");
+  $("anaResult").hidden = false; $("anaResTitle").innerHTML = `Result <span class="fname">${esc(r.name)}</span>`;
+  const parts = Object.entries(s.time_per_part || {}).sort((a, b) => b[1] - a[1]).slice(0, 2).map(([k, v]) => `${label(k)} ${Math.round(v)}%`).join(", ");
   const tp = s.tempo || {};
   const tempoSub = tp.min != null && tp.max != null && Math.abs(tp.max - tp.min) >= 0.5 ? `BPM (${tp.min.toFixed(0)}–${tp.max.toFixed(0)})` : "BPM";
   const tiles = [["Length", mmss(s.duration || 0), ""], ["Tempo", tp.median ? tp.median.toFixed(1) : "--", tempoSub],
     ["Drops", s.drops != null ? s.drops : "--", ""], ["Buildups", s.buildups != null ? s.buildups : "--", ""],
-    ["Breakdowns", s.breakdowns != null ? s.breakdowns : "--", ""], ["Mostly", "", parts]];
+    ["Breakdowns", s.breakdowns != null ? s.breakdowns : "--", ""], ["Main parts", "", parts]];
   $("anaTiles").innerHTML = tiles.map(([l, v, sub]) => `<div class="tile"><div class="l">${l}</div><div class="v">${esc(v)}</div><div class="s">${esc(sub)}</div></div>`).join("");
   const dt = (s.drop_times || []).map(mmss).join(", ");
   let txt = dt ? `Drops at ${dt}.` : "No drops found.";
-  if (r.marks_score) { const m = r.marks_score; txt += ` Your marks: ${m.found} of ${m.real} real drops found` + (m.missed.length ? `, missed ${m.missed.map(mmss).join(", ")}` : "") + (m.false.length ? `, ${m.false.length} false` : "") + "."; }
+  if (r.marks_score) { const m = r.marks_score; txt += ` Your marks: ${m.found} of ${m.real} real drops found` + (m.missed.length ? `, missed at ${m.missed.map(mmss).join(", ")}` : "") + (m.false.length ? `, ${m.false.length} false` : "") + "."; }
   $("anaDrops").textContent = txt;
 }
-$("openReport").onclick = () => lastResult && act("/api/open", { what: "report", path: lastResult.report }, "Opening the report…");
+$("openReport").onclick = () => lastResult && act("/api/open", { what: "report", path: lastResult.report }, "Opening report…");
 $("chooseFile").onclick = async () => {
   const j = await act("/api/choose-file", {});
   if (!j) return;
-  if (!j.supported) { $("pathRow").hidden = false; $("pathIn").focus(); toast("Paste the path of the recording below."); return; }
+  if (!j.supported) { $("pathRow").hidden = false; $("pathIn").focus(); toast("Enter the path of the recording below."); return; }
   if (j.path) startJob("analyze", { path: j.path });
 };
 $("pathGo").onclick = () => { const p = $("pathIn").value.trim(); if (p) startJob("analyze", { path: p }); };
@@ -961,7 +993,7 @@ async function loadRecordings() {
     <td class="num">${sizeStr(r.bytes)}</td><td style="text-align:right;white-space:nowrap">
     ${r.report ? `<button class="mini" data-rep="${i}">Report</button> ` : ""}<button class="mini primary" data-ana="${i}">Analyze</button></td></tr>`).join("");
   $("recRows").querySelectorAll("[data-ana]").forEach((b) => b.onclick = () => startJob("analyze", { path: recs[Number(b.dataset.ana)].path }));
-  $("recRows").querySelectorAll("[data-rep]").forEach((b) => b.onclick = () => act("/api/open", { what: "report", path: recs[Number(b.dataset.rep)].report }, "Opening the report…"));
+  $("recRows").querySelectorAll("[data-rep]").forEach((b) => b.onclick = () => act("/api/open", { what: "report", path: recs[Number(b.dataset.rep)].report }, "Opening report…"));
 }
 
 // ---------------------------------------------------------------- settings
@@ -971,10 +1003,10 @@ async function loadInputs() {
   if (!j) return;
   const cur = (S && S.settings.input) || "";
   const curLoop = S ? S.settings.input_loopback : null;
-  const opts = [{ v: "", t: "What you hear on this PC", s: j.speaker ? `the sound of ${j.speaker} (recommended)` : "the sound of your speakers (recommended)" }]
-    .concat((j.inputs || []).map((d) => ({ v: d.name, loop: d.kind === "loopback", t: d.name, s: d.kind === "loopback" ? "what this output plays" : "microphone / line in" })));
+  const opts = [{ v: "", t: "System sound (recommended)", s: j.speaker ? `Everything that plays on ${j.speaker}` : "Everything that plays on the default output" }]
+    .concat((j.inputs || []).map((d) => ({ v: d.name, loop: d.kind === "loopback", t: d.name, s: d.kind === "loopback" ? "Output: records what it plays" : "Input: microphone or line in" })));
   const isCur = (o) => o.v === cur && (!cur || curLoop == null || o.loop == null || o.loop === curLoop);
-  if (cur && !opts.some(isCur)) opts.push({ v: cur, loop: curLoop, t: cur, s: "saved, but not found now" });
+  if (cur && !opts.some(isCur)) opts.push({ v: cur, loop: curLoop, t: cur, s: "Saved, but not found now" });
   let picked = false;
   box.innerHTML = opts.map((o, i) => { const on = !picked && isCur(o); picked = picked || on;
     return `<label class="opt"><input type="radio" name="inp" value="${i}" ${on ? "checked" : ""}>
@@ -1003,7 +1035,7 @@ async function poll() {
     img.src = `/api/qr.svg?k=${encodeURIComponent(token)}`; }
 }
 $("quit").onclick = async () => {
-  if (!confirm("Quit LSC DJ Sync? The show stops and the lamps go to calm light.")) return;
+  if (!confirm("Quit LSC DJ Sync? The show stops and the lamps change to a steady warm light.")) return;
   await act("/api/quit", {});
   $("shell").hidden = true; $("bye").hidden = false; if (es) es.close();
   clearInterval(poll._t);

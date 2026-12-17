@@ -48,7 +48,7 @@ def test_check_runs_without_lamps(in_tmp, capsys):
     with pytest.raises(SystemExit) as e:
         cli.main(["check", "--no-lamps", "--no-audio", "--web-port", "0"])
     out = capsys.readouterr().out
-    assert e.value.code == 1 and "no lamps enabled" in out and "Python" in out
+    assert e.value.code == 1 and "No lamps enabled" in out and "Python" in out
 
 
 def test_analyze_uses_marks_next_to_the_recording(in_tmp, capsys):

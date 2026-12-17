@@ -19,7 +19,7 @@ during a show.
 3. [How it works](#how-it-works)
 4. [Getting started](#getting-started): install, the keys of your lamps, the order, the check, the timing,
    your first set
-5. [On your phone](#on-your-phone)
+5. [Phone remote](#phone-remote)
 6. [Analyze a recording of your set](#analyze-a-recording-of-your-set), and check the beats and drops yourself
 7. [The light show in detail](#the-light-show-in-detail)
 8. [Problems and tips](#problems-and-tips)
@@ -84,7 +84,7 @@ developer account. After that, the cloud is never used again: the show runs on y
 4. Double-click **`start.bat`**. A window with the app opens.
 
 A black window opens too: that is the program itself. **Keep it open** while you use LSC DJ Sync. Closing
-it, or *Quit LSC DJ Sync* in the app, stops everything. The app is a page that runs on your own PC; it opens
+it, or **Quit** in the app, stops everything. The app is a page that runs on your own PC; it opens
 in a Microsoft Edge window. Lost the window? The black window shows the link to open it again.
 
 Everything is done with buttons in the app from here on. There are five pages: **Show**, **Lamps**,
@@ -104,7 +104,7 @@ as well in Smart Life:
 4. Give every lamp a name you recognise, and check that you can switch it on and off in Smart Life.
 
 > **Keep them in Smart Life.** A lamp gets a new secret key every time it is removed and added again. If
-> that happens, click *Get my lamps* again in the app (step 3.6); your names and order are kept.
+> that happens, click *Import lamps* again in the app (step 3.6); your names and order are kept.
 
 ### 3. Get the keys of your lamps
 
@@ -130,8 +130,8 @@ problems below).
    project.
 5. **Copy the two codes**: in the tab **Overview** of your project you find the **Access ID** (also called
    Client ID) and the **Access Secret** (Client Secret).
-6. **In the app**: open the **Lamps** page, paste both codes under *Get your lamps from Tuya*, choose the
-   same data center as your project, and click **Get my lamps**. Switch the lamps on first. In about 30
+6. **In the app**: open the **Lamps** page, paste both codes under *Import from Tuya*, choose the
+   same data center as your project, and click **Import lamps**. Switch the lamps on first. In about 30
    seconds the program fetches the keys, searches your network for the IP address of every lamp, and makes
    your lamp list.
 
@@ -156,15 +156,15 @@ program folder. **Keep these files to yourself**: with them anyone on your netwo
 
 The program needs to know where every lamp stands, from left to right. On the **Lamps** page:
 
-- **Light up** makes one lamp bright white and the others dark, so you see which one it is.
-- **Which lamp is where? (calibrate)** does it for you: the lamps light up one by one, and you click where
+- **Identify** makes one lamp bright white and turns the others off, so you see which one it is.
+- **Set positions…** does this for every lamp: the lamps light up one by one, and you click where
   the white one stands. At the end the lamps are put in the right order, and can be named *Left*, *Middle*
   and *Right*.
 
-![The calibration: "Which lamp is lit now?" with the buttons Left, Middle and Right](docs/images/app-calibrate.png)
+![Set lamp positions: "Where does the white lamp stand?" with the buttons Left, Middle and Right](docs/images/app-calibrate.png)
 
 On the same page you can rename lamps, fix an IP address, switch a lamp off for the show, change the order
-with the arrows, and **Test the lamps**: they go red, green, blue, white and purple, and the program
+with the arrows, and **Run lamp test**: they go red, green, blue, white and purple, and the program
 measures how fast every lamp reacts. If one lamp is visibly faster than the others, the test suggests a
 **delay** for it. Click **Save changes** when you changed something.
 
@@ -173,7 +173,7 @@ measures how fast every lamp reacts. If one lamp is visibly faster than the othe
 ![The Check page: everything green, three lamps reachable with their response times](docs/images/app-check.png)
 
 The **Check** page tests Python and the packages, your settings, every lamp (reachable? key right? how
-fast?) and the sound, and tells you what to do about every red line. Run it before every set.
+fast?) and the sound, and tells you what to do about every red line. Click **Run check** before every set.
 
 ### 6. Tune the timing (once)
 
@@ -181,40 +181,40 @@ The light should land exactly on the kick. How long a lamp takes to react depend
 wifi, so you tune it once:
 
 1. Play a track with a clear kick.
-2. On the **Show** page, switch on **Tuning mode**. The lamps now only flash white on every beat.
-3. Does the flash come **after** the kick? Click **+10** (the program sends earlier). **Before** the kick?
-   Click **−10**. Use ±50 for big steps.
-4. Optional: try the three ways of sending colours on the **Settings** page (*colour*, *control*, *music*)
-   and keep the one that looks tightest. In *colour* mode many Tuya bulbs fade a little by themselves, which
-   feels like a small delay.
+2. On the **Show** page, switch on **Timing test**. The lamps now only flash white on every beat.
+3. Does the flash come **after** the kick? Click **+10 ms** next to *Light is late* (the program sends
+   earlier). **Before** the kick? Click **−10 ms** next to *Light is early*. The 50 ms buttons take big steps.
+4. Optional: try the three control modes on the **Settings** page (*Colour*, *Control*, *Music*) and keep
+   the one that looks tightest. In *Colour* mode many Tuya bulbs fade a little by themselves, which feels
+   like a small delay.
 
-Switch tuning mode off again. The timing is saved.
+Switch the timing test off again. The timing is saved.
 
 ### 7. Your first set
 
-Click **Start the show** and play music. That's all.
+Click **Start show** and play music. That's all.
 
 - **Sound**: by default the program listens to what you hear on this PC. Using rekordbox with a controller?
   rekordbox then often takes the sound card for itself (ASIO). Turn on **PC MASTER OUT** in rekordbox's
   audio settings, so the mix also goes to a Windows output, and choose that output on the **Settings** page
   if it isn't your default one.
-- **Light**: on the Show page you choose the style (*calm*, *mix*, *wild*), the colours (*auto* follows the
-  mood of the music; or a fixed palette like *neon*, *ocean*, *fire*), the maximum brightness, and **New
-  colour**. **Normal light** pauses the show with calm warm light, for between sets.
+- **Light**: on the Show page you choose the style (*Calm*, *Mix*, *Wild*), the colour theme (*Auto*
+  follows the mood of the music; or a fixed palette like *Neon*, *Ocean*, *Fire*), the maximum brightness,
+  and **Next colour**. **Pause effects** gives steady warm light, for between sets.
 - **Record this set** saves what the program hears in the `recordings` folder, to analyze it afterwards.
-- **Without lamps** shows the light only on the screen, to try things out.
+- **Preview without lamps** shows the light only on the screen, to try things out.
 
 Everything you change is saved for the next time.
 
-![The Settings page: where the program listens (what you hear on this PC, an output of your controller, or a microphone), how colours are sent, safe mode](docs/images/app-settings.png)
+![The Settings page: where the program listens (what you hear on this PC, an output of your controller, or a microphone), the control mode, safe mode](docs/images/app-settings.png)
 
-## On your phone
+## Phone remote
 
 <img src="docs/images/phone.png" alt="The phone dashboard: three lamps live, DROP, 128 BPM" width="270" align="right">
 
-The Show page has a **QR code**. Scan it with your phone's camera (same wifi as the PC) and you see the show
+The **Phone remote** card on the Show page has a QR code. Scan it with your phone's camera (same wifi as the PC) and you see the show
 live in the DJ booth: the lamps, the tempo, the key, where you are in the phrase, and what happened. You
-can also change the timing, the style, the colours and the brightness, or switch to normal light.
+can also change the timing, the style, the colours and the brightness, or pause the effects.
 
 The link contains a secret code, so nobody else on the network can change your lights. The first time,
 Windows may ask whether Python may use the network: allow **Private networks**, otherwise your phone can't
@@ -226,10 +226,10 @@ connect. Only the PC itself can change the lamp list, the settings files or quit
 
 ![The Analyze page: a recording of 4:05 at 126.3 BPM with 2 drops, and the list of recordings](docs/images/app-analyze.png)
 
-On the **Analyze** page you pick a recording (your recordings are listed; *Choose a file…* opens any WAV,
+On the **Analyze** page you pick a recording (your recordings are listed; *Choose file…* opens any WAV,
 or mp3/flac/m4a when [ffmpeg](https://ffmpeg.org) is installed). In a few minutes the program runs the whole
 set through exactly the same analysis and light show as live, and shows the tempo, the drops, the buildups
-and the breakdowns. **Open the report** for all the details:
+and the breakdowns. **Open report** for all the details:
 
 ![The report: summary tiles, the lamps, and a timeline with the parts of the music, the colours of every lamp and the drops](docs/images/report.png)
 
@@ -333,9 +333,9 @@ gliding.
 | No sound / the level stays at zero | rekordbox with ASIO: turn on **PC MASTER OUT** in rekordbox and pick that output on the Settings page. Then run the Check. |
 | Your phone can't connect | Same wifi as the PC? Allow Python on **Private networks** in the Windows firewall, and make sure Windows treats your home wifi as private: Settings > Network & internet > Wi-Fi > *your network* properties > **Private network**. Guest networks often block devices from seeing each other. |
 | A lamp is not reachable | Switched on at the wall? Same network? IP changed? Give the lamps a fixed IP address in your router, and check the Lamps page. |
-| *answers, but … wrong key* | The lamp was removed and added again in Smart Life: click **Get my lamps** again. |
+| *responds, but … key … is probably wrong* | The lamp was removed and added again in Smart Life: click **Import lamps** again. |
 | The lamps stutter | Wifi bulbs manage about 8 to 12 updates per second. Good 2.4 GHz signal helps; on the command line `--max-rate 7` sends less. |
-| The lamps are out of step with each other | **Test the lamps** on the Lamps page and give the faster lamps the suggested delay. |
+| The lamps are out of step with each other | **Run lamp test** on the Lamps page and give the faster lamps the suggested delay. |
 | The colours seem random | Key colours are experimental with music without a clear key: pick a fixed colour theme. |
 | `fromstring` error on Windows | Run `pip install "numpy<2"`. |
 
@@ -431,7 +431,7 @@ The code is in the `lscdj` package; `lsc_dj.py` only starts it (`python -m lscdj
 | `cli.py`, `settings.py`, `rekordbox.py` | commands, settings files, rkbx_link OSC |
 
 The app only accepts changes from the PC itself (and every request needs the secret code); the phone gets
-the live dashboard. The cloud is only contacted when you click *Get my lamps*.
+the live dashboard. The cloud is only contacted when you click *Import lamps*.
 
 Tests (no lamps or audio device needed; they use synthetic DJ tracks with known beats and drops from
 `tests/synth.py`, simulated lamps, and a fake Tuya cloud):
