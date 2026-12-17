@@ -143,14 +143,12 @@ class Bulb(threading.Thread):
         if self.scheme == "B":
             S = int(clip(s) * 1000)
             V = max(10, int(clip(v) * 1000))
-            if self.dp_mode == "music":
-                vals = {"27": f"0{H:04x}{S:04x}{V:04x}{0:04x}{0:04x}"}
-                if not self.mode_set:
-                    vals.update({"20": True, "21": "music"})
-            elif self.dp_mode == "control":
+            if self.dp_mode in ("music", "control"):
+                # DP 28 (control_data): jump to the colour at once. In music mode the lamp is switched to its own
+                # music mode first. Not DP 27 (music_data): LSC lamps ignore it, and tinytuya also uses DP 28.
                 vals = {"28": f"0{H:04x}{S:04x}{V:04x}{0:04x}{0:04x}"}
                 if not self.mode_set:
-                    vals.update({"20": True, "21": "colour"})
+                    vals.update({"20": True, "21": "music" if self.dp_mode == "music" else "colour"})
             else:
                 vals = {"24": f"{H:04x}{S:04x}{V:04x}"}
                 if not self.mode_set:

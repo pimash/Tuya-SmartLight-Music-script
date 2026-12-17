@@ -1,4 +1,4 @@
-"""Tuya data points sent to the lamps (DP24 colour, DP27 music, DP28 control, DP5 for older lamps)."""
+"""Tuya data points sent to the lamps (DP24 colour, DP28 control and music, DP5 for older lamps)."""
 import pytest
 
 from lscdj.lamps import DP_MODES, Bulb, hsv_close
@@ -18,11 +18,11 @@ def test_colour_mode_payload():
     assert b.payload((120.0, 1.0, 0.5)) == {"24": "007803e801f4"}
 
 
-@pytest.mark.parametrize("dp,key,mode", [("music", "27", "music"), ("control", "28", "colour")])
-def test_jump_mode_payloads(dp, key, mode):
+@pytest.mark.parametrize("dp,mode", [("music", "music"), ("control", "colour")])
+def test_jump_mode_payloads(dp, mode):
     p = bulb(dp).payload((300.0, 0.5, 1.0))
-    assert p[key] == "0" + "012c" + "01f4" + "03e8" + "0000" + "0000"
-    assert p["20"] is True and p["21"] == mode
+    assert p["28"] == "0" + "012c" + "01f4" + "03e8" + "0000" + "0000"      # DP 28 in both (LSC lamps ignore DP 27)
+    assert p["20"] is True and p["21"] == mode and "27" not in p
 
 
 def test_brightness_never_fully_off_and_gamma():
@@ -39,7 +39,7 @@ def test_set_mode_resends_the_mode():
     b = bulb("colour")
     b.mode_set = True
     b.set_mode("music")
-    assert b.dp_mode == "music" and not b.mode_set and "27" in b.payload((0, 1, 1))
+    assert b.dp_mode == "music" and not b.mode_set and b.payload((0, 1, 1))["21"] == "music"
 
 
 def test_hsv_close_and_status():

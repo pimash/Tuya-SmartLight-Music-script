@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.1.2 (2026-12-17)
+
+**Fixed**
+- *music* on the Settings page (how colours are sent) did nothing with LSC lamps. In music mode the colour now
+  goes to data point 28, like *control* (tinytuya does the same), instead of data point 27, which these lamps
+  ignore.
+
 ## 2.1.1 (2026-12-17)
 
 **Fixed**
