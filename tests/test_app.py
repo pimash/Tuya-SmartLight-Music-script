@@ -343,7 +343,8 @@ def test_get_lamps_from_tuya(web, in_tmp, monkeypatch):
     assert "sec" not in json.dumps(state(web)["tuya"])
     # the next time the saved secret is used
     assert post(web, "/api/job/tuya", {"access_id": "", "access_secret": "", "region": ""})[0] == 200
-    assert wait_job(web)["state"] == "done"
+    job = wait_job(web)
+    assert job["state"] == "done", job["error"]
 
 
 def test_tuya_errors_say_what_to_do(web, in_tmp, monkeypatch):
