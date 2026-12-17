@@ -166,7 +166,9 @@ The program needs to know where every lamp stands, from left to right. On the **
 On the same page you can rename lamps, fix an IP address, switch a lamp off for the show, change the order
 with the arrows, and **Run lamp test**: they go red, green, blue, white and purple, and the program
 measures how fast every lamp reacts. If one lamp is visibly faster than the others, the test suggests a
-**delay** for it. Click **Save changes** when you changed something.
+**hold back** value for it, which keeps it in step with the others. Otherwise leave *Hold back* at 0: the
+timing of all lamps together is set on the Show page (step 6). Click **Save changes** when you changed
+something.
 
 ### 5. Check that everything is ready
 
@@ -177,16 +179,23 @@ fast?) and the sound, and tells you what to do about every red line. Click **Run
 
 ### 6. Tune the timing (once)
 
-The light should land exactly on the kick. How long a lamp takes to react depends on your lamps and your
-wifi, so you tune it once:
+The light should land exactly on the kick. The program knows the tempo, so it predicts every kick and sends
+the light a little earlier: the **Timing** on the Show page says how much. That time is not about the speed
+of your internet: it is how long your lamps take to show a change (wifi plus the lamp itself, including its
+fade), often a few hundred milliseconds even on a fast network. With too little, the light comes late, and
+around a quarter of a second late it lands exactly between the kicks. You tune it once:
 
 1. Play a track with a clear kick.
 2. On the **Show** page, switch on **Timing test**. The lamps now only flash white on every beat.
-3. Does the flash come **after** the kick? Click **+10 ms** next to *Light is late* (the program sends
-   earlier). **Before** the kick? Click **−10 ms** next to *Light is early*. The 50 ms buttons take big steps.
+3. Where does the flash land?
+   - **Between the kicks** (on the "and": 1 *and* 2 *and* 3 *and* 4 *and*): click **Shift half a beat**.
+   - **After** the kick: click **+10 ms** next to *Light is late* (the program sends earlier).
+   - **Before** the kick: click **−10 ms** next to *Light is early*.
+
+   The 50 ms buttons take bigger steps. Repeat until the flash falls on the kick.
 4. Optional: try the three control modes on the **Settings** page (*Colour*, *Control*, *Music*) and keep
    the one that looks tightest. In *Colour* mode many Tuya bulbs fade a little by themselves, which feels
-   like a small delay.
+   like a small delay; tune the timing again after you change the mode.
 
 Switch the timing test off again. The timing is saved.
 
@@ -335,7 +344,8 @@ gliding.
 | A lamp is not reachable | Switched on at the wall? Same network? IP changed? Give the lamps a fixed IP address in your router, and check the Lamps page. |
 | *responds, but … key … is probably wrong* | The lamp was removed and added again in Smart Life: click **Import lamps** again. |
 | The lamps stutter | Wifi bulbs manage about 8 to 12 updates per second. Good 2.4 GHz signal helps; on the command line `--max-rate 7` sends less. |
-| The lamps are out of step with each other | **Run lamp test** on the Lamps page and give the faster lamps the suggested delay. |
+| The light lands between the kicks (on the "and") | The timing is too low. It is not about your internet speed: lamps need a few hundred ms to react. On the Show page: **Timing test** on, then **Shift half a beat** (step 6). |
+| The lamps are out of step with each other | **Run lamp test** on the Lamps page and give the faster lamps the suggested hold back value. |
 | The colours seem random | Key colours are experimental with music without a clear key: pick a fixed colour theme. |
 | `fromstring` error on Windows | Run `pip install "numpy<2"`. |
 

@@ -70,6 +70,7 @@
   .tbtns button { white-space: nowrap; }
   .tbtns .lbl { font-size: 14px; }
   .tbtns .lbl small { display: block; color: var(--muted); font-size: 12px; }
+  .tbtns .wide { grid-column: span 2; }
   .seg { display: flex; background: #10131a; border: 1px solid var(--line); border-radius: 12px; padding: 3px; gap: 3px; }
   .seg button { flex: 1; border: 0; background: transparent; padding: 8px 6px; min-height: 38px; border-radius: 9px;
     font-size: 14px; }
@@ -137,19 +138,24 @@
 
     <section class="card">
       <h2>Timing</h2>
-      <div class="row"><div class="big"><span id="lat">--</span><small>ms ahead of the beat</small></div></div>
-      <p class="hint">Play a track with a clear kick and compare the lamps with the kick.</p>
+      <div class="row"><div class="big"><span id="lat">--</span><small>ms before the beat</small></div></div>
+      <p class="hint">The program predicts every kick and sends the light this much earlier, so it lands on the kick.
+        Lamps need time to react, often a few hundred ms, even on a fast network.</p>
+      <div class="toggle">
+        <div class="t">Timing test<small>A white flash on every beat. Play a track with a clear kick.</small></div>
+        <button class="switch" id="calib" aria-pressed="false" aria-label="Timing test"></button>
+      </div>
       <div class="tbtns">
-        <div class="lbl">Light is late</div>
+        <div class="lbl">Light is late<small>The flash comes after the kick</small></div>
         <button data-lat="10">+10 ms</button><button data-lat="50">+50 ms</button>
       </div>
       <div class="tbtns">
-        <div class="lbl">Light is early</div>
+        <div class="lbl">Light is early<small>The flash comes before the kick</small></div>
         <button data-lat="-10">−10 ms</button><button data-lat="-50">−50 ms</button>
       </div>
-      <div class="toggle">
-        <div class="t">Timing test<small>A white flash on every beat</small></div>
-        <button class="switch" id="calib" aria-pressed="false" aria-label="Timing test"></button>
+      <div class="tbtns">
+        <div class="lbl">Light is between the kicks<small>The flash comes on the "and" of every beat</small></div>
+        <button class="wide" id="halfBeat">Shift half a beat</button>
       </div>
       <div class="field">
         <label>Control mode</label>
@@ -215,6 +221,7 @@ function evText(t) {
   return FX_TEXT[t] || cap(t);
 }
 function modeText(s) { return s.mode === "calibrate" ? "Timing test" : (s.mode_name || s.mode || "--"); }
+
 const params = new URLSearchParams(location.search);
 let token = params.get("k") || localStorage.getItem("lscdj_token") || "";
 let es = null, last = null, lastMsg = 0, lastBeatNo = -1, lampCount = -1;
@@ -255,6 +262,7 @@ function buildStatic() {
   }
   document.querySelectorAll("[data-lat]").forEach((b) =>
     b.onclick = () => send({ latency_delta: Number(b.dataset.lat) }));
+  $("halfBeat").onclick = () => send({ latency_half_beat: true }, "Shifted half a beat. Check the flash again.");
   $("calib").onclick = () => send({ calibrate: $("calib").getAttribute("aria-pressed") !== "true" });
   $("pause").onclick = () => send({ pause: $("pause").getAttribute("aria-pressed") !== "true" });
   $("newColor").onclick = () => send({ new_colour: true }, "New colour on its way");

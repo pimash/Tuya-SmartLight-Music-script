@@ -140,6 +140,7 @@
   .tbtns { display: grid; grid-template-columns: 1fr 86px 86px; gap: 8px; align-items: center; margin: 6px 0; }
   .tbtns button { white-space: nowrap; padding: 8px 6px; }
   .tbtns small { display: block; color: var(--muted); font-size: 12px; }
+  .tbtns .wide { grid-column: span 2; }
   .log { list-style: none; margin: 0; padding: 0; max-height: 260px; overflow: auto; font-size: 13.5px; }
   .log li { display: flex; gap: 10px; padding: 6px 2px; border-bottom: 1px solid #1d2230; }
   .log li:last-child { border-bottom: 0; }
@@ -152,7 +153,7 @@
 
   /* lamps */
   .lamprows { display: flex; flex-direction: column; gap: 8px; }
-  #lampsList { --lcols: 34px 1.3fr 1fr 48px 82px 54px 84px 76px; }
+  #lampsList { --lcols: 34px 1.3fr 1fr 48px 100px 54px 84px 76px; }
   .lrow { display: grid; grid-template-columns: var(--lcols); gap: 10px; align-items: center;
     background: #11151d; border: 1px solid var(--line); border-radius: 9px; padding: 8px 10px; }
   .lrow.lit { border-color: #f5d76e; box-shadow: 0 0 0 1px #f5d76e inset, 0 0 22px rgba(245, 215, 110, .18); }
@@ -163,7 +164,7 @@
   .lrow .ver { color: var(--muted); font-size: 13px; }
   .lrow .arrows { display: flex; gap: 4px; }
   .lhead { display: grid; grid-template-columns: var(--lcols); gap: 10px; padding: 0 10px 2px;
-    color: var(--muted); font-size: 12px; }
+    color: var(--muted); font-size: 12px; white-space: nowrap; }
   .lit-banner { margin-top: 12px; display: flex; align-items: center; gap: 12px; background: #2a2510; border: 1px solid #5c5020;
     color: #f8e7a8; padding: 10px 12px; border-radius: 8px; }
   .steps { margin: 0; padding-left: 20px; color: #c7cdda; font-size: 14px; }
@@ -300,14 +301,18 @@
 
         <section class="card">
           <h2>Timing</h2>
-          <div class="row"><div class="big"><span id="lat">--</span><small>ms ahead of the beat</small></div></div>
-          <p class="hint">Play a track with a clear kick and compare the lamps with the kick.</p>
-          <div class="tbtns"><div>Light is late</div>
-            <button data-lat="10">+10 ms</button><button data-lat="50">+50 ms</button></div>
-          <div class="tbtns"><div>Light is early</div>
-            <button data-lat="-10">−10 ms</button><button data-lat="-50">−50 ms</button></div>
-          <div class="toggle"><div class="t">Timing test<small>A white flash on every beat. Starts the show if needed.</small></div>
+          <div class="row"><div class="big"><span id="lat">--</span><small>ms before the beat</small></div></div>
+          <p class="hint">The program predicts every kick and sends the light this much earlier, so it lands on the
+            kick. Lamps need time to react (wifi plus the lamp itself), often a few hundred ms, even on a fast network.</p>
+          <div class="toggle"><div class="t">Timing test<small>A white flash on every beat. Play a track with a clear
+            kick. Starts the show if needed.</small></div>
             <button class="switch" id="calib" aria-pressed="false" aria-label="Timing test"></button></div>
+          <div class="tbtns"><div>Light is late<small>The flash comes after the kick</small></div>
+            <button data-lat="10">+10 ms</button><button data-lat="50">+50 ms</button></div>
+          <div class="tbtns"><div>Light is early<small>The flash comes before the kick</small></div>
+            <button data-lat="-10">−10 ms</button><button data-lat="-50">−50 ms</button></div>
+          <div class="tbtns"><div>Light is between the kicks<small>The flash comes on the "and" of every beat</small></div>
+            <button class="wide" id="halfBeat">Shift half a beat</button></div>
         </section>
 
         <section class="card">
@@ -348,7 +353,7 @@
           about a minute.</div>
         <div id="lampsList" hidden>
           <div class="lhead"><span>#</span><span>Name</span><span>IP address</span><span>Protocol</span>
-            <span>Delay (ms)</span><span>Enabled</span><span></span><span></span></div>
+            <span>Hold back (ms)</span><span>Enabled</span><span></span><span></span></div>
           <div class="lamprows" id="lampRows"></div>
           <div class="lit-banner" id="litBanner" hidden><span id="litText"></span>
             <button class="mini" id="litOff" style="margin-left:auto">End identify</button></div>
@@ -359,8 +364,9 @@
             <span class="hint" id="lampsDirty"></span>
           </div>
           <p class="hint"><b>Identify</b> lights one lamp white and turns the others off. <b>Set positions</b> does this
-            for every lamp and puts them in order. <b>Delay</b> holds back a lamp that responds faster than the
-            others; the lamp test suggests a value.</p>
+            for every lamp and puts them in order. <b>Hold back</b> only keeps a lamp that responds faster than the
+            others in step with them; the lamp test suggests a value, otherwise leave it at 0. Light too late or too
+            early on all lamps? That is the <b>Timing</b> on the Show page.</p>
         </div>
         <div id="testBox" hidden>
           <div class="progress indet" id="testProg"><div></div></div>
@@ -572,6 +578,7 @@ function evText(t) {
   return FX_TEXT[t] || cap(t);
 }
 function modeText(s) { return s.mode === "calibrate" ? "Timing test" : (s.mode_name || s.mode || "--"); }
+
 function dateStr(t) { const d = new Date(t * 1000); return d.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) +
   " " + d.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" }); }
 
@@ -638,6 +645,7 @@ function buildStatic() {
     b.onclick = () => setLive({ theme: name }); th.appendChild(b);
   }
   document.querySelectorAll("[data-lat]").forEach((b) => b.onclick = () => setLive({ latency_delta: Number(b.dataset.lat) }, null));
+  $("halfBeat").onclick = () => setLive({ latency_half_beat: true }, "Shifted half a beat. Check the flash again.");
   $("pause").onclick = () => setLive({ pause: $("pause").getAttribute("aria-pressed") !== "true" }, null);
   $("newColor").onclick = () => setLive({ new_colour: true }, "Changing to the next colour");
   $("calib").onclick = () => {
@@ -800,7 +808,7 @@ function renderLampsPage() {
         <input type="text" value="${esc(l.name)}" data-k="name" aria-label="Name">
         <input type="text" value="${esc(l.ip)}" data-k="ip" placeholder="Not found" aria-label="IP address">
         <span class="ver">v${esc(l.version)}</span>
-        <input type="number" min="0" max="500" step="5" value="${l.delay_ms}" data-k="delay_ms" aria-label="Delay in ms">
+        <input type="number" min="0" max="500" step="5" value="${l.delay_ms}" data-k="delay_ms" aria-label="Hold back in ms">
         <button class="switch" aria-pressed="${l.enabled}" data-k="enabled" aria-label="Enabled"></button>
         <button class="mini" data-act="light">Identify</button>
         <span class="arrows"><button class="mini" data-act="up" ${i === 0 ? "disabled" : ""} aria-label="move left">▲</button>
@@ -938,7 +946,7 @@ function testTable(res) {
   const rows = Object.entries(res).map(([name, r]) => `<tr><td>${esc(name)}</td><td>${r.ok ? '<span class="icon i-ok">✓</span>' : `<span class="icon i-bad">!</span> ${esc(r.err)}`}</td>
     <td class="num">${r.rtt != null ? r.rtt + " ms" : "-"}</td><td class="num">${r.rate != null ? r.rate + " per s" : "-"}</td>
     <td class="num">${r.delay_tip ? r.delay_tip + " ms" : "-"}</td></tr>`).join("");
-  return `<table style="margin-top:12px"><thead><tr><th>Lamp</th><th>Colours</th><th>Response time</th><th>Updates</th><th>Suggested delay</th></tr></thead><tbody>${rows}</tbody></table>`;
+  return `<table style="margin-top:12px"><thead><tr><th>Lamp</th><th>Colours</th><th>Response time</th><th>Updates</th><th>Suggested hold back</th></tr></thead><tbody>${rows}</tbody></table>`;
 }
 function checkHtml(r) {
   const groups = [];

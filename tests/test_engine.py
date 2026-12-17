@@ -30,6 +30,23 @@ def test_latency_limits():
     assert eng.set_latency(eng.latency_ms + 10) == 110
 
 
+def test_shift_half_beat():
+    """'Light is between the kicks': half a beat at the current tempo, later if there is room, else earlier."""
+    eng = Engine(SR, BLOCK, 3, 0, log_events=False)
+    assert eng.shift_half_beat() == 0                      # no tempo yet: nothing changes
+    eng.an.bpm = 128.0                                      # half a beat = 234.4 ms
+    assert eng.shift_half_beat() == 234
+    assert eng.shift_half_beat() == 0                       # 468 ms is too much: half a beat back instead
+    eng.set_latency(300)
+    assert eng.shift_half_beat() == 66
+    eng.an.bpm = 60.0                                       # half a beat = 500 ms: does not fit either way
+    eng.set_latency(100)
+    assert eng.shift_half_beat() == MAX_LATENCY_MS
+    eng.an.bpm, _ = 128.0, eng.set_latency(100)
+    assert eng.apply({"latency_half_beat": True}, 1.0) == {"latency_ms": 334}
+    assert "latency = 334 ms" in eng.events[-1]["text"]
+
+
 def test_dashboard_commands():
     eng = Engine(SR, BLOCK, 3, 100, log_events=False)
     save = eng.apply({"style": "wild", "theme": "neon", "max_brightness": 0.5, "latency_delta": -20}, 1.0)

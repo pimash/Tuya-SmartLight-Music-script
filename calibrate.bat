@@ -1,5 +1,5 @@
 @echo off
-rem LSC DJ Sync - tune the timing in the terminal (white flash on the beat; [ ] to adjust, m = control mode, q = save)
+rem LSC DJ Sync - tune the timing in the terminal (white flash on the beat; [ ] to adjust, h = half a beat, m = control mode, q = save)
 rem The app (start.bat) does the same on its Show page: switch on "Tuning mode".
 cd /d "%~dp0"
 set "PY=python"
