@@ -261,6 +261,19 @@ def test_show_on_screen_with_a_file(web, in_tmp):
         (in_tmp / "settings.json").read_text())                             # a test show saves nothing
 
 
+def test_live_show_releases_the_sound_card(web, in_tmp, fake_soundcard):
+    assert post(web, "/api/show/start", {"sim": True})[0] == 200             # live sound, lamps on screen
+    end = time.monotonic() + 10
+    while time.monotonic() < end and not state(web)["show"]["running"]:
+        assert not state(web)["show"]["error"], state(web)["show"]["error"]
+        time.sleep(0.05)
+    assert state(web)["show"]["running"] and fake_soundcard.log == ["open"]
+    assert post(web, "/api/show/stop", {})[0] == 200
+    web.show.thread.join(5)
+    assert fake_soundcard.log == ["open", "closed"]                       # free for the check or the next show
+    assert not state(web)["show"]["error"]
+
+
 def test_show_without_lamps_explains(web, in_tmp):
     post(web, "/api/show/start", {})
     end = time.monotonic() + 5

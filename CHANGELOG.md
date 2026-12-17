@@ -1,5 +1,19 @@
 # Changelog
 
+## 2.1.1 (2026-12-17)
+
+**Fixed**
+- The show stopped right away with *RuntimeError: Error 0x800401f0* when it was started in the app after the
+  check or the Settings page had used the sound card. On Windows the sound card works through COM, which has to
+  be started in every thread that uses it; the show, the check and the Settings page now each do that.
+- The sound card is released as soon as a show stops, so the check or the next show can use it right away.
+- The file dialog on the Analyze page and opening reports and folders run in a thread of their own, in the COM
+  mode that Windows wants for them.
+
+**Tests**
+- New tests for the sound card in several threads on Windows (they reproduce the error), and for releasing
+  it when a show stops. The Windows test machines on GitHub now install soundcard for them.
+
 ## 2.1.0 (2026-12-17)
 
 **New**
