@@ -8,9 +8,10 @@ devices.json
 tinytuya.json
 snapshot.json
 lamps.json
-lampen.json          # v1.0.0 name, taken over as lamps.json
 settings.json
-instellingen.json    # v1.0.0 name, taken over as settings.json
+# v1.0.0 names of the same files (taken over automatically as lamps.json / settings.json)
+lampen.json
+instellingen.json
 *.tmp
 
 # Logs, recordings and reports
