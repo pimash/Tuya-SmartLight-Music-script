@@ -37,7 +37,7 @@ def analyze_file(path, n_lamps=3, style="mix", theme="auto", max_brightness=1.0,
                  phrase=phrase, use_key=use_key, sens=sens, now=0.0, max_events=None, log_events=False)
     dur_est = getattr(af, "duration", None)
     cols, modes, intensity, energy, loudness, bpm, kick = [], [], [], [], [], [], []
-    fx, keys = [], []
+    fx, keys, beats = [], [], []
     step = 1.0 / rate
     next_t = 0.0
     peak_rms = 0.0
@@ -54,6 +54,12 @@ def analyze_file(path, n_lamps=3, style="mix", theme="auto", max_brightness=1.0,
             if res is None:
                 continue
             ev, out = res
+            if ev["tick"]:
+                # where the program expects this beat (the light is sent 'lead' earlier)
+                bt = eng.an.clock.last_fired
+                if bt is None or abs(bt - ev["t"]) > 0.5:
+                    bt = ev["t"]
+                beats.append(int(round(max(0.0, bt) * 1000.0)) * 2 + (1 if ev["downbeat"] else 0))
             peak_rms = max(peak_rms, ev["rms"])
             kicked = kicked or ev["beat"]
             lab = eng.show.fx_label
@@ -95,6 +101,7 @@ def analyze_file(path, n_lamps=3, style="mix", theme="auto", max_brightness=1.0,
         "colors": np.array(cols, np.uint8), "mode": np.array(modes, np.uint8),
         "intensity": np.array(intensity, np.uint8), "energy": np.array(energy, np.uint8),
         "loudness": np.array(loudness, np.uint8), "bpm": np.array(bpm, np.uint16), "kick": np.array(kick, np.uint8),
+        "beats": np.array(beats, np.uint32),
         "events": list(eng.events), "fx": fx, "keys": keys,
         "jumps": dict(eng.show.jumps), "offbeats": dict(eng.show.offbeats), "errors": eng.errors,
     }
@@ -193,7 +200,59 @@ def default_report_path(audio_path):
     return base + ".lightshow.html"
 
 
-def write_report(res, summ, out_path):
+def default_marks_path(audio_path):
+    base, _ = os.path.splitext(audio_path)
+    return base + ".marks.json"
+
+
+def load_marks(path):
+    """Marks saved from a report: drops the listener says were missed or false. None if unusable."""
+    try:
+        with open(path, encoding="utf-8") as f:
+            m = json.load(f)
+    except (OSError, ValueError):
+        return None
+    if not isinstance(m, dict):
+        return None
+    out = {"missed": [], "false": [], "detected": []}
+    for k in out:
+        v = m.get(k, [])
+        if isinstance(v, list):
+            out[k] = sorted(float(x) for x in v if isinstance(x, (int, float)) and not isinstance(x, bool))
+    out["note"] = str(m.get("note", ""))[:2000]
+    return out
+
+
+def score_marks(drops, marks, tol=1.0):
+    """Compare detected drop times with the listener's marks.
+
+    The real drops are the ones detected when the marks were made, minus the ones marked false,
+    plus the ones marked missed. Returns found/missed/false lists (times) and the counts.
+    """
+    def near(t, ts):
+        return any(abs(t - x) <= tol for x in ts)
+
+    real = [t for t in marks["detected"] if not near(t, marks["false"])] + list(marks["missed"])
+    real.sort()
+    found = [t for t in real if near(t, drops)]
+    missed = [t for t in real if not near(t, drops)]
+    false = [t for t in drops if not near(t, real)]
+    return {"real": len(real), "found": found, "missed": missed, "false": false}
+
+
+def print_score(sc):
+    if not sc["real"] and not sc["false"]:
+        print("  Your marks   no drops in this recording")
+        return
+    pct = f" ({100.0 * len(sc['found']) / sc['real']:.0f}%)" if sc["real"] else ""
+    print(f"  Your marks   {len(sc['found'])} of {sc['real']} real drops found{pct}")
+    if sc["missed"]:
+        print("               missed: " + ", ".join(mmss(t) for t in sc["missed"][:12]))
+    if sc["false"]:
+        print(f"               {len(sc['false'])} false: " + ", ".join(mmss(t) for t in sc["false"][:12]))
+
+
+def write_report(res, summ, out_path, marks=None):
     """Write the HTML report (one file, works without internet)."""
     meta = dict(res["meta"])
     audio_abs = meta.pop("path")
@@ -209,8 +268,9 @@ def write_report(res, summ, out_path):
         "colors": _b64(res["colors"]), "mode": _b64(res["mode"]), "intensity": _b64(res["intensity"]),
         "energy": _b64(res["energy"]), "loudness": _b64(res["loudness"]),
         "bpm": _b64(res["bpm"].astype("<u2")), "kick": _b64(res["kick"]),
+        "beats": _b64(res["beats"].astype("<u4")),
         "events": res["events"], "fx": res["fx"], "keys": res["keys"],
-        "jumps": res["jumps"], "offbeats": res["offbeats"],
+        "jumps": res["jumps"], "offbeats": res["offbeats"], "marks": marks,
     }
     js = json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
     with open(os.path.join(WEB_DIR, "report.html"), encoding="utf-8") as f:
@@ -236,6 +296,10 @@ def cmd_analyze(args):
     theme = args.theme or cfg.get("theme", "auto")
     maxb = cfg.get("max_brightness", 1.0)
     out = args.report or default_report_path(args.file)
+    marks_path = args.marks or default_marks_path(args.file)
+    marks = load_marks(marks_path) if os.path.exists(marks_path) else None
+    if args.marks and marks is None:
+        sys.exit(f"Cannot read the marks in {args.marks}.")
     print(f"Analyzing {args.file}  ({n_lamps} lamps, style {style}, colours {theme})")
     try:
         res = analyze_file(args.file, n_lamps=n_lamps, style=style, theme=theme, max_brightness=maxb,
@@ -248,7 +312,12 @@ def cmd_analyze(args):
         sys.exit("The file is (almost) empty.")
     summ = summarize(res)
     print_summary(res, summ)
-    write_report(res, summ, out)
+    if marks is not None:
+        sc = score_marks(summ["drop_times"], marks)
+        summ["marks_score"] = {"real": sc["real"], "found": len(sc["found"]), "missed": sc["missed"],
+                               "false": sc["false"]}
+        print_score(sc)
+    write_report(res, summ, out, marks)
     print(f"\nReport: {os.path.abspath(out)}")
     if not args.no_open:
         try:

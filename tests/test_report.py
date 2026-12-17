@@ -6,7 +6,7 @@ import os
 import numpy as np
 
 import synth
-from lscdj.report import analyze_file, default_report_path, summarize, write_report
+from lscdj.report import analyze_file, default_report_path, load_marks, score_marks, summarize, write_report
 
 
 def test_analyze_and_report(tmp_path):
@@ -50,3 +50,45 @@ def test_report_escapes_script_end(tmp_path):
     assert page.count("</script>") == 2                       # only the two real script tags
     assert np.all(np.frombuffer(base64.b64decode(json.loads(
         page.split('type="application/json">', 1)[1].split("</script>", 1)[0])["kick"]), np.uint8) <= 1)
+
+
+def test_beats_are_recorded(tmp_path):
+    x, info = synth.groove_track(126.0, bars=16)
+    wav = tmp_path / "g.wav"
+    synth.write_wav(str(wav), x)
+    res = analyze_file(str(wav), progress=False)
+    beats = res["beats"].astype(np.int64)
+    t = (beats >> 1) / 1000.0
+    down = beats & 1
+    assert len(t) > 0.8 * len(info["beats"])
+    period = 60.0 / 126.0
+    assert abs(np.median(np.diff(t)) - period) < 0.01
+    assert 0.2 < down.mean() < 0.3                         # one in four beats is the 1 of the bar
+    late = [b for b in info["beats"] if b > 8.0]
+    err = [np.min(np.abs(t - b)) for b in late]
+    assert np.median(err) < 0.03                           # the beat grid sits on the real kicks
+
+
+def test_marks_score(tmp_path):
+    p = tmp_path / "set.marks.json"
+    p.write_text(json.dumps({"detected": [60.0, 120.0, 300.0], "false": [120.0], "missed": [200.0], "note": "x"}),
+                 encoding="utf-8")
+    m = load_marks(str(p))
+    assert m["detected"] == [60.0, 120.0, 300.0] and m["missed"] == [200.0]
+    sc = score_marks([60.4, 120.0, 301.5], m)
+    assert sc["real"] == 3                                 # 60, 300 and the missed one at 200
+    assert sc["found"] == [60.0] and sc["missed"] == [200.0, 300.0] and sc["false"] == [120.0, 301.5]
+    (tmp_path / "bad.json").write_text("nope", encoding="utf-8")
+    assert load_marks(str(tmp_path / "bad.json")) is None
+
+
+def test_marks_are_shown_in_the_report(tmp_path):
+    x, _ = synth.groove_track(128.0, bars=4)
+    wav = tmp_path / "m.wav"
+    synth.write_wav(str(wav), x)
+    res = analyze_file(str(wav), progress=False)
+    out = str(tmp_path / "m.html")
+    write_report(res, summarize(res), out, marks={"missed": [3.0], "false": [], "detected": [], "note": ""})
+    page = open(out, encoding="utf-8").read()
+    data = json.loads(page.split('<script id="data" type="application/json">', 1)[1].split("</script>", 1)[0])
+    assert data["marks"]["missed"] == [3.0] and data["beats"]

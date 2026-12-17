@@ -15,12 +15,16 @@ same colours to the lamps as 1.0.0 (checked frame by frame with `tools/compare_v
   moment, drops and buildups, events list, and a preview that plays the recording with the lamps on screen.
   `analyze.bat`: drag a recording onto it. Reads all common WAV formats in chunks (also 2-hour sets),
   mp3/flac/m4a through ffmpeg.
+- **Check the detection yourself** in the report: *Beat click* plays a tick on every beat the program found
+  (higher on the 1) and the zoomed timeline shows the beat grid. Mark missed drops (button or `D` key) and
+  false ones (*Not a drop*), save them as `<recording>.marks.json`, and `analyze` (or `--marks`) prints how
+  many real drops it found, which it missed and which were false.
 - **`check`** (`check.bat`): Python and packages, settings and lamp list, every lamp (reachable on port 6668,
   key valid, response time), audio loopback and the dashboard port, with what to do when something fails.
 - **Colour themes** (`--theme`: auto, warm, fire, sunset, neon, ocean, toxic, rave), `--max-brightness`.
 - **Windows: 1 ms timer** while the show runs (instead of ~15.6 ms steps), so beat commands leave on time.
 - `--sim` uses as many lamps as your lamp list (was always 4).
-- Tests: 75 automatic tests on synthetic DJ tracks with known beats, buildups and drops, simulated lamps,
+- Tests: 80 automatic tests on synthetic DJ tracks with known beats, buildups and drops, simulated lamps,
   the dashboard, the report and the settings, plus GitHub Actions on Windows and Linux.
 
 **Fixed**

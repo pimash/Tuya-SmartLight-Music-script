@@ -59,6 +59,16 @@
   .explain p { margin: 0 0 8px; color: #c7cdda; }
   .explain b { color: var(--text); }
   footer { color: var(--muted); font-size: 12px; text-align: center; margin: 20px 0 6px; }
+  button.mini { padding: 3px 9px; font-size: 12px; border-radius: 8px; margin-left: 8px; }
+  .k-missed { color: #5ee08f; font-weight: 650; } .false { text-decoration: line-through; color: var(--muted) !important; }
+  .check { display: grid; grid-template-columns: 1fr 1.2fr; gap: 18px; margin-top: 14px; }
+  @media (max-width: 900px) { .check { grid-template-columns: 1fr; } }
+  .check p { margin: 0 0 8px; color: #c7cdda; }
+  .marks { list-style: none; margin: 8px 0 0; padding: 0; font-size: 13.5px; max-height: 160px; overflow: auto; }
+  .marks li { display: flex; align-items: center; gap: 8px; padding: 4px 0; border-bottom: 1px solid #1d2230; }
+  .marks time { color: var(--muted); font-variant-numeric: tabular-nums; min-width: 48px; }
+  .marks span { flex: 1; }
+  .score { color: #c7cdda; font-size: 13.5px; margin-top: 8px; }
 </style>
 </head>
 <body>
@@ -76,6 +86,7 @@
         <button class="play" id="play">▶ Play</button>
         <button id="back">−10 s</button><button id="fwd">+10 s</button>
         <button id="follow" aria-pressed="true">Timeline follows</button>
+        <button id="click" aria-pressed="false" title="A tick on every beat the program found (higher on the 1)">Beat click</button>
       </div>
       <div class="warn" id="audiowarn" hidden></div>
       <div class="fx">Click in the timeline to jump there; drag = scroll, mouse wheel = zoom in and out.
@@ -93,6 +104,27 @@
     <canvas id="dt" aria-label="Timeline"></canvas>
   </div>
 
+  <div class="card check">
+    <div>
+      <h2>Check the beats</h2>
+      <p>Press play and switch on <b>Beat click</b>: you hear a tick on every beat the program found, a higher
+        one on the 1 of the bar. The ticks should land exactly on the kicks. Zoom in on the timeline to see the
+        beat grid (white lines) on top of the loudness: the peaks are the kicks. Compare the tempo with the BPM
+        rekordbox shows for your tracks.</p>
+    </div>
+    <div>
+      <h2>Check the drops</h2>
+      <p>Hear a drop the program missed? Pause right there and press <b>Missed drop here</b> (or the D key).
+        See a DROP line where there is no drop? Click <b>Not a drop</b> next to it in the list below.
+        Your marks are kept in this browser; <b>Save marks</b> writes them to a file. Put that file next to the
+        recording and the next <code>analyze</code> shows how many of your drops it finds.</p>
+      <div class="transport"><button id="markMissed">+ Missed drop here</button><button id="saveMarks">Save marks</button>
+        <span class="fx" id="markInfo"></span></div>
+      <ul class="marks" id="marks"></ul>
+      <div class="score" id="score"></div>
+    </div>
+  </div>
+
   <div class="grid2">
     <div class="card">
       <h2>What the program heard and did</h2>
@@ -106,9 +138,9 @@
         and fade a little by themselves in colour mode, so live it looks slightly softer.</p>
       <p><b>Timeline</b>, from top to bottom: loudness with the kicks (yellow line = energy), the part of the music
         (colour = quiet part, groove, buildup, drop, silence), the colour and brightness per lamp, and the tempo.</p>
-      <p><b>Red lines</b> are drops, orange lines are the start of a buildup. Does the program miss a drop you can
-        hear, or see one that is not there? Write down the time: recordings with those moments are what the
-        detection needs to get better.</p>
+      <p><b>Red lines</b> are drops, orange lines are the start of a buildup, green dashed lines are drops you
+        marked as missed. Mark the mistakes with <i>Check the drops</i> above: recordings with those moments are
+        what the drop detection needs to get better.</p>
       <p id="flick"></p>
     </div>
   </div>
@@ -124,6 +156,10 @@ const dec = (b64) => { const s = atob(b64), a = new Uint8Array(s.length); for (l
 const COL = dec(D.colors), MODE = dec(D.mode), LVL = dec(D.intensity), ENERGY = dec(D.energy), LOUD = dec(D.loudness),
       KICK = dec(D.kick), BPM = new Uint16Array(dec(D.bpm).buffer);
 const R = D.meta.rate, L = D.meta.lamps, N = MODE.length, DUR = Math.max(D.meta.duration, N / R);
+const BEATS_RAW = D.beats ? new Uint32Array(dec(D.beats).buffer) : new Uint32Array(0);
+const BEAT_T = new Float64Array(BEATS_RAW.length), BEAT_DOWN = new Uint8Array(BEATS_RAW.length);
+for (let i = 0; i < BEATS_RAW.length; i++) { BEAT_T[i] = (BEATS_RAW[i] >>> 1) / 1000; BEAT_DOWN[i] = BEATS_RAW[i] & 1; }
+function beatIdx(t) { let lo = 0, hi = BEAT_T.length; while (lo < hi) { const m = (lo + hi) >> 1; if (BEAT_T[m] < t) lo = m + 1; else hi = m; } return lo; }
 const MODE_LABELS = ["quiet part", "groove", "buildup", "drop", "silence", "calibrating"];
 const MODE_COL = ["#3b5bdb", "#2f9e44", "#f59f00", "#e03131", "#495057", "#dee2e6"];
 const LEVEL_LABELS = ["LOW", "MID", "HIGH"];
@@ -184,13 +220,43 @@ audio.addEventListener("error", () => {
     "The preview still works, just without sound.";
 });
 function curT() { if (hasAudio) return audio.currentTime; return playing ? virtT + (performance.now() - virtStart) / 1000 : virtT; }
-function seek(t) { t = Math.max(0, Math.min(DUR, t)); if (hasAudio) audio.currentTime = t; virtT = t; virtStart = performance.now(); ensureVisible(t, true); }
+function seek(t) { t = Math.max(0, Math.min(DUR, t)); if (hasAudio) audio.currentTime = t; virtT = t; virtStart = performance.now(); ensureVisible(t, true); nextBeat = beatIdx(t); }
 function setPlaying(p) {
   if (p === playing) return;
   if (p) { if (hasAudio) audio.play().catch(() => { hasAudio = false; virtStart = performance.now(); }); else { virtStart = performance.now(); } }
   else { if (hasAudio) audio.pause(); else virtT = curT(); }
   playing = p; $("play").textContent = p ? "❚❚ Pause" : "▶ Play";
+  nextBeat = beatIdx(curT());
 }
+
+// beat click: short ticks scheduled a little ahead on the audio clock, so they don't wobble
+let actx = null, clickOn = false, nextBeat = 0;
+function clickAt(when, down) {
+  const o = actx.createOscillator(), g = actx.createGain();
+  o.frequency.value = down ? 1760 : 1175;
+  g.gain.setValueAtTime(0.0001, when);
+  g.gain.exponentialRampToValueAtTime(0.35, when + 0.002);
+  g.gain.exponentialRampToValueAtTime(0.0001, when + 0.045);
+  o.connect(g).connect(actx.destination);
+  o.start(when); o.stop(when + 0.06);
+}
+function scheduleClicks(t) {
+  if (!clickOn || !playing || !actx) return;
+  if (nextBeat > 0 && BEAT_T[nextBeat - 1] > t + 0.2) nextBeat = beatIdx(t);
+  while (nextBeat < BEAT_T.length && BEAT_T[nextBeat] <= t + 0.12) {
+    const bt = BEAT_T[nextBeat];
+    if (bt >= t - 0.01) clickAt(actx.currentTime + Math.max(0, bt - t), BEAT_DOWN[nextBeat]);
+    nextBeat++;
+  }
+}
+$("click").onclick = () => {
+  clickOn = !clickOn;
+  if (clickOn && !actx) { const AC = window.AudioContext || window.webkitAudioContext; if (AC) actx = new AC(); }
+  if (actx && actx.state === "suspended") actx.resume();
+  nextBeat = beatIdx(curT());
+  $("click").setAttribute("aria-pressed", String(clickOn));
+};
+if (!BEAT_T.length) { $("click").disabled = true; $("click").title = "No beats found in this recording"; }
 audio.addEventListener("ended", () => setPlaying(false));
 $("play").onclick = () => setPlaying(!playing);
 $("back").onclick = () => seek(curT() - 10);
@@ -201,6 +267,7 @@ document.addEventListener("keydown", (e) => {
   if (e.code === "Space") { e.preventDefault(); setPlaying(!playing); }
   else if (e.code === "ArrowLeft") seek(curT() - 5);
   else if (e.code === "ArrowRight") seek(curT() + 5);
+  else if (e.code === "KeyD") addMissed();
 });
 
 // ---------------- timeline ----------------
@@ -295,7 +362,15 @@ function renderDetail(w) {
     const x = (t - t0) / span * w; ctx.fillRect(x, 12, 1, 6); ctx.fillText(mmss(t), x + 3, 1);
   }
   y += LANES.ruler;
-  drawLevel(ctx, w, y, LANES.level, t0, span, true); y += LANES.level + LANES.gap;
+  drawLevel(ctx, w, y, LANES.level, t0, span, true);
+  if (span <= 40) {
+    for (let i = beatIdx(t0); i < BEAT_T.length && BEAT_T[i] <= t0 + span; i++) {
+      const x = (BEAT_T[i] - t0) / span * w;
+      ctx.fillStyle = BEAT_DOWN[i] ? "rgba(255,255,255,.6)" : "rgba(255,255,255,.25)";
+      ctx.fillRect(x - 0.5, y, 1, LANES.level);
+    }
+  }
+  y += LANES.level + LANES.gap;
   drawModeBand(ctx, 0, w, y, LANES.mode, t0, span); y += LANES.mode + LANES.gap;
   drawLamps(ctx, w, y, t0, span); y += L * (LANES.lamp + 2) + LANES.gap;
   drawBpm(ctx, w, y, LANES.bpm, t0, span);
@@ -304,8 +379,13 @@ function renderDetail(w) {
   for (const t of buStarts) { if (t < t0 || t > t0 + span) continue; const x = (t - t0) / span * w;
     ctx.fillStyle = "rgba(245,159,0,.9)"; ctx.fillRect(x, LANES.ruler, 1.5, DT_H - LANES.ruler); }
   for (const t of drops) { if (t < t0 || t > t0 + span) continue; const x = (t - t0) / span * w;
-    ctx.fillStyle = "#ff4d4d"; ctx.fillRect(x - 1, LANES.ruler, 2.5, DT_H - LANES.ruler);
-    ctx.fillText("DROP", x + 4, LANES.ruler + 2); }
+    const no = isFalse(t);
+    ctx.fillStyle = no ? "#8b94a8" : "#ff4d4d"; ctx.fillRect(x - 1, LANES.ruler, 2.5, DT_H - LANES.ruler);
+    ctx.fillText(no ? "NOT A DROP" : "DROP", x + 4, LANES.ruler + 2); }
+  for (const t of MARKS.missed) { if (t < t0 || t > t0 + span) continue; const x = (t - t0) / span * w;
+    ctx.fillStyle = "#5ee08f";
+    for (let yy = LANES.ruler; yy < DT_H; yy += 8) ctx.fillRect(x - 1, yy, 2.5, 5);
+    ctx.fillText("MISSED", x + 4, LANES.ruler + 14); }
 }
 const ovOff = document.createElement("canvas");
 let ovKey = "";
@@ -318,7 +398,8 @@ function drawOverview() {
     const o = ovOff.getContext("2d"); o.setTransform(dpr, 0, 0, dpr, 0, 0);
     drawLevel(o, w, 2, 30, 0, DUR, false);
     drawModeBand(o, 0, w, 36, 16, 0, DUR);
-    o.fillStyle = "#ff4d4d"; for (const t of drops) o.fillRect(t / DUR * w - 0.75, 0, 1.5, 56);
+    for (const t of drops) { o.fillStyle = isFalse(t) ? "#8b94a8" : "#ff4d4d"; o.fillRect(t / DUR * w - 0.75, 0, 1.5, 56); }
+    o.fillStyle = "#5ee08f"; for (const t of MARKS.missed) o.fillRect(t / DUR * w - 0.75, 0, 1.5, 56);
   }
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, ov.width, ov.height); ctx.drawImage(ovOff, 0, 0);
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -370,22 +451,84 @@ function rows() {
       else if (text === "silence") kind = "silence", text = "Silence";
     } else if (kind === "kick_return") kind = "groove", text = "Kick back";
     else if (kind === "drop_cancel") kind = "drop", text = "Drop cancelled (single bass hit)";
-    out.push({ t: e.t, kind, text });
+    out.push({ t: e.t, kind, text, drop: e.kind === "drop" });
   }
   return out;
 }
 const ROWS = rows();
+
+// ---------------- marks: drops the listener says were missed or false ----------------
+const MARK_KEY = `lscdj-marks|${D.meta.file}|${Math.round(D.meta.duration)}`;
+const near = (t, ts, tol) => ts.find((x) => Math.abs(x - t) <= tol);
+function loadMarks() {
+  try {
+    const m = JSON.parse(localStorage.getItem(MARK_KEY) || "null");
+    if (m && Array.isArray(m.missed) && Array.isArray(m.false)) return m;
+  } catch (e) { }
+  const m = D.marks || {};
+  return { missed: (m.missed || []).slice(),
+           false: (m.false || []).map((t) => near(t, drops, 1.0)).filter((t) => t !== undefined), note: m.note || "" };
+}
+let MARKS = loadMarks();
+const isFalse = (t) => near(t, MARKS.false, 0.05) !== undefined;
+function marksChanged() {
+  try { localStorage.setItem(MARK_KEY, JSON.stringify(MARKS)); } catch (e) { }
+  dtKey = ""; ovKey = ""; renderMarks(); renderEvents();
+}
+function toggleFalse(t) {
+  MARKS.false = isFalse(t) ? MARKS.false.filter((x) => Math.abs(x - t) > 0.05) : MARKS.false.concat([t]);
+  marksChanged();
+}
+function addMissed() {
+  const t = Math.round(curT() * 10) / 10;
+  if (near(t, MARKS.missed, 1.0) === undefined) { MARKS.missed = MARKS.missed.concat([t]).sort((a, b) => a - b); marksChanged(); }
+}
+function removeMissed(t) { MARKS.missed = MARKS.missed.filter((x) => Math.abs(x - t) > 0.05); marksChanged(); }
+function renderMarks() {
+  const items = MARKS.missed.map((t) => ({ t, txt: "missed drop", act: "remove" }))
+    .concat(MARKS.false.map((t) => ({ t, txt: "not a drop", act: "undo" }))).sort((a, b) => a.t - b.t);
+  $("marks").innerHTML = items.map((m) => `<li><time>${mmss(m.t)}</time><span>${m.txt}</span>` +
+    `<button class="mini" data-go="${m.t}">go</button><button class="mini" data-${m.act}="${m.t}">${m.act}</button></li>`).join("");
+  $("marks").querySelectorAll("[data-go]").forEach((b) => b.onclick = () => seek(Math.max(0, Number(b.dataset.go) - 2)));
+  $("marks").querySelectorAll("[data-remove]").forEach((b) => b.onclick = () => removeMissed(Number(b.dataset.remove)));
+  $("marks").querySelectorAll("[data-undo]").forEach((b) => b.onclick = () => toggleFalse(Number(b.dataset.undo)));
+  const real = drops.length - MARKS.false.length + MARKS.missed.length;
+  $("markInfo").textContent = items.length ? `${drops.length} found by the program, ${MARKS.false.length} not a drop, ` +
+    `${MARKS.missed.length} missed: ${real} real drops` : `${drops.length} drops found by the program; no marks yet`;
+  const sc = S.marks_score;
+  $("score").textContent = sc ? `Compared with the marks file: ${sc.found} of ${sc.real} real drops found` +
+    (sc.missed.length ? `, missed at ${sc.missed.map(mmss).join(", ")}` : "") +
+    (sc.false.length ? `, ${sc.false.length} false (${sc.false.map(mmss).join(", ")})` : "") + "." : "";
+}
+function saveMarksFile() {
+  const out = { file: D.meta.file, duration: D.meta.duration, version: D.meta.version, saved: new Date().toISOString(),
+                detected: drops, false: MARKS.false.slice().sort((a, b) => a - b), missed: MARKS.missed, note: MARKS.note || "" };
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(out, null, 2)], { type: "application/json" }));
+  a.download = D.meta.file.replace(/\.[^.]+$/, "") + ".marks.json";
+  document.body.appendChild(a); a.click(); a.remove();
+}
+$("markMissed").onclick = addMissed;
+$("saveMarks").onclick = saveMarksFile;
 function renderEvents() {
   const opts = [["important", "Important"], ["drop", "Drops"], ["buildup", "Buildups"], ["breakdown", "Breakdowns"], ["all", "All"]];
   $("filters").innerHTML = opts.map(([k, l]) => `<button data-f="${k}" aria-pressed="${k === filt}">${l}</button>`).join("");
   $("filters").querySelectorAll("button").forEach((b) => b.onclick = () => { filt = b.dataset.f; renderEvents(); });
-  const keep = (r) => filt === "all" ? true : filt === "important" ? ["drop", "buildup", "breakdown"].includes(r.kind) : r.kind === filt;
-  const sel = ROWS.filter(keep);
-  $("evs").innerHTML = sel.length ? sel.map((r, i) => `<tr class="ev" data-t="${r.t}"><td class="t">${mmss(r.t)}</td>` +
-    `<td class="k-${r.kind}">${esc(r.text)}</td></tr>`).join("") : `<tr><td colspan="2" class="fx">Nothing found.</td></tr>`;
+  const keep = (r) => filt === "all" ? true : filt === "important" ? ["drop", "buildup", "breakdown", "missed"].includes(r.kind) :
+    filt === "drop" ? ["drop", "missed"].includes(r.kind) : r.kind === filt;
+  const all = ROWS.concat(MARKS.missed.map((t) => ({ t, kind: "missed", text: "Missed drop (your mark)" }))).sort((a, b) => a.t - b.t);
+  const sel = all.filter(keep);
+  $("evs").innerHTML = sel.length ? sel.map((r) => `<tr class="ev" data-t="${r.t}"><td class="t">${mmss(r.t)}</td>` +
+    `<td class="k-${r.kind}"><span class="${r.drop && isFalse(r.t) ? "false" : ""}">${esc(r.text)}</span>` +
+    (r.drop && r.text.startsWith("DROP") ? `<button class="mini" data-false="${r.t}">${isFalse(r.t) ? "Is a drop after all" : "Not a drop"}</button>` : "") +
+    (r.kind === "missed" ? `<button class="mini" data-remove="${r.t}">remove</button>` : "") +
+    `</td></tr>`).join("") : `<tr><td colspan="2" class="fx">Nothing found.</td></tr>`;
   $("evs").querySelectorAll("tr.ev").forEach((tr) => tr.onclick = () => { const t = Number(tr.dataset.t); seek(Math.max(0, t - 2)); });
+  $("evs").querySelectorAll("[data-false]").forEach((b) => b.onclick = (e) => { e.stopPropagation(); toggleFalse(Number(b.dataset.false)); });
+  $("evs").querySelectorAll("[data-remove]").forEach((b) => b.onclick = (e) => { e.stopPropagation(); removeMissed(Number(b.dataset.remove)); });
 }
 renderEvents();
+renderMarks();
 
 // ---------------- loop ----------------
 let lastIdx = -1;
@@ -403,6 +546,7 @@ function tick() {
       LEVEL_LABELS[LVL[idx]] || ""].filter(Boolean).join(" · ");
   }
   $("time").textContent = `${mmss(t)} / ${mmss(DUR)}`;
+  scheduleClicks(t);
   if (playing && follow && (t > view.t0 + view.span * 0.85 || t < view.t0)) { view.t0 = t - view.span * 0.15; clampView(); }
   drawDetail(); drawOverview();
   requestAnimationFrame(tick);
