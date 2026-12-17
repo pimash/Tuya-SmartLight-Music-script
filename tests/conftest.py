@@ -1,6 +1,7 @@
 """Shared test helpers: synthetic tracks (tests/synth.py) run once through the real engine."""
 import os
 import sys
+import time
 
 import numpy as np
 import pytest
@@ -110,3 +111,42 @@ def in_tmp(tmp_path, monkeypatch):
     """Run a test in an empty folder (settings.json, lamps.json ... are relative to the working folder)."""
     monkeypatch.chdir(tmp_path)
     return tmp_path
+
+
+@pytest.fixture
+def fake_soundcard(monkeypatch):
+    """Stands in for the soundcard package: one loopback input that delivers silence in real time.
+
+    `.log` records when the sound card was opened and closed.
+    """
+    import types
+
+    log = []
+
+    class Recorder:
+        def __enter__(self):
+            log.append("open")
+            return self
+
+        def __exit__(self, *exc):
+            log.append("closed")
+
+        def record(self, numframes):
+            time.sleep(numframes / 44100)
+            return np.zeros((numframes, 2), np.float32)
+
+    class Input:
+        name, isloopback = "Speakers (Fake Audio)", True
+
+        def recorder(self, samplerate, blocksize=None, channels=None):
+            return Recorder()
+
+    dev = Input()
+    mod = types.ModuleType("soundcard")
+    mod.log = log
+    mod.default_speaker = lambda: dev
+    mod.default_microphone = lambda: dev
+    mod.get_microphone = lambda id, include_loopback=False: dev
+    mod.all_microphones = lambda include_loopback=False: [dev]
+    monkeypatch.setitem(sys.modules, "soundcard", mod)
+    return mod

@@ -3,6 +3,7 @@
 Files are read in chunks (so even a 2-hour set fits in little memory).
 WAV (8/16/24/32-bit, float) always works; mp3, flac, m4a etc. when ffmpeg is installed.
 """
+import contextlib
 import os
 import shutil
 import struct
@@ -179,6 +180,32 @@ def file_blocks(af, block):
 # --------------------------------------------------------------------------
 # Live
 # --------------------------------------------------------------------------
+@contextlib.contextmanager
+def windows_audio():
+    """Keep Windows' COM running in this thread while it uses the sound card. Elsewhere this does nothing.
+
+    soundcard reaches Windows audio through COM. It starts COM only in the thread that imports it, and COM
+    stops again when that thread ends. The app uses the sound card from several threads (the Settings page,
+    the check, the show), so without this the next thread fails with "Error 0x800401f0" (COM not started).
+    """
+    if os.name != "nt":
+        yield
+        return
+    import ctypes
+    import importlib
+    try:
+        importlib.import_module("soundcard")  # first: its import starts COM itself, and fails if this thread did
+    except Exception:
+        pass                                  # not installed or broken: the code that needs it reports that
+    ole32 = ctypes.windll.ole32
+    hr = ole32.CoInitializeEx(None, 0)        # 0 = COINIT_MULTITHREADED, the same mode as soundcard
+    try:
+        yield
+    finally:
+        if hr in (0, 1):                      # S_OK or S_FALSE: every start needs its own stop
+            ole32.CoUninitialize()
+
+
 def find_input(sc, name, loopback=None):
     """The audio input whose name contains `name`; with `loopback` True/False only that kind (if there is one).
 
@@ -220,11 +247,14 @@ class AudioSource:
 
     def blocks(self):
         src = self._file_blocks() if self._file is not None else self._live_blocks()
-        for b in src:
-            if self.rec_path:
-                self._record(b)
-            yield b
-        self.close()
+        try:
+            for b in src:
+                if self.rec_path:
+                    self._record(b)
+                yield b
+        finally:                              # also when the show stops: release the sound card right away
+            src.close()
+            self.close()
 
     def _record(self, b):
         """--record: write what the program hears to a wav (to replay it exactly later)."""
@@ -300,58 +330,62 @@ class AudioSource:
         if sr != 44100:
             print(f"   (sound card runs at {sr} Hz)")
         log(f"audio opened: {dev.name} @ {sr} Hz")
-        while self._alive():
-            try:
-                d = rec.record(numframes=self.block)
-                if d.ndim > 1:
-                    d = d.mean(axis=1)
-                yield d.astype(np.float32)
-            except Exception as e:
-                # audio dropped out (cable, driver, device briefly gone): don't crash, reconnect
-                log(f"audio dropped out: {e}")
-                print(f"\nAudio dropped out ({e}); reconnecting...")
+        try:
+            while self._alive():
+                try:
+                    d = rec.record(numframes=self.block)
+                    if d.ndim > 1:
+                        d = d.mean(axis=1)
+                    yield d.astype(np.float32)
+                except Exception as e:
+                    # audio dropped out (cable, driver, device briefly gone): don't crash, reconnect
+                    log(f"audio dropped out: {e}")
+                    print(f"\nAudio dropped out ({e}); reconnecting...")
+                    try:
+                        cm.__exit__(None, None, None)
+                    except Exception:
+                        pass
+                    cm = None
+                    while self._alive() and cm is None:
+                        yield np.zeros(self.block, np.float32)        # the light carries on calmly
+                        time.sleep(1.0)
+                        try:
+                            dev = self._pick_device()
+                        except SystemExit:
+                            continue
+                        cm, rec, sr2, err = self._open(dev, ((self.sr, None), (self.sr, 2)))
+                    if cm is not None:
+                        log("audio reconnected")
+                        print("Audio reconnected.")
+        finally:                              # also when the generator is closed (the show stops)
+            if cm is not None:
                 try:
                     cm.__exit__(None, None, None)
                 except Exception:
                     pass
-                cm = None
-                while self._alive() and cm is None:
-                    yield np.zeros(self.block, np.float32)        # the light carries on calmly
-                    time.sleep(1.0)
-                    try:
-                        dev = self._pick_device()
-                    except SystemExit:
-                        continue
-                    cm, rec, sr2, err = self._open(dev, ((self.sr, None), (self.sr, 2)))
-                if cm is not None:
-                    log("audio reconnected")
-                    print("Audio reconnected.")
-        if cm is not None:
-            try:
-                cm.__exit__(None, None, None)
-            except Exception:
-                pass
 
 
 def list_audio():
     import soundcard as sc
-    print("Speakers (outputs):")
-    for s in sc.all_speakers():
-        print("   ", s.name)
-    print("\nInputs (use part of the name with --input):")
-    for m in sc.all_microphones(include_loopback=True):
-        tag = "[loopback]" if getattr(m, "isloopback", False) else "[microphone]"
-        print("   ", tag, m.name)
+    with windows_audio():
+        print("Speakers (outputs):")
+        for s in sc.all_speakers():
+            print("   ", s.name)
+        print("\nInputs (use part of the name with --input):")
+        for m in sc.all_microphones(include_loopback=True):
+            tag = "[loopback]" if getattr(m, "isloopback", False) else "[microphone]"
+            print("   ", tag, m.name)
 
 
 def list_inputs():
     """Audio inputs for the app: (default speaker name, [{"name", "kind": "loopback" | "microphone"}])."""
     import soundcard as sc
-    try:
-        speaker = sc.default_speaker().name
-    except Exception:
-        speaker = ""
-    out = []
-    for m in sc.all_microphones(include_loopback=True):
-        out.append({"name": m.name, "kind": "loopback" if getattr(m, "isloopback", False) else "microphone"})
+    with windows_audio():                     # called from the web server's threads
+        try:
+            speaker = sc.default_speaker().name
+        except Exception:
+            speaker = ""
+        out = []
+        for m in sc.all_microphones(include_loopback=True):
+            out.append({"name": m.name, "kind": "loopback" if getattr(m, "isloopback", False) else "microphone"})
     return speaker, out

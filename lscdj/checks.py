@@ -93,26 +93,30 @@ def check_audio(res, timeout=4.0, input_name=None, input_loopback=None):
     except Exception as e:
         res.line("audio (soundcard)", "bad", f"cannot load soundcard: {e}")
         return
+    from .audio import find_input, windows_audio     # here, not at the top: it needs numpy, checked above
     result = {}
+
+    def measure():
+        if input_name:
+            dev = find_input(sc, input_name, input_loopback)
+            if dev is None:
+                result["err"] = f"the chosen input '{input_name}' was not found"
+                return
+            result["name"] = dev.name
+        else:
+            spk = sc.default_speaker()
+            result["name"] = spk.name
+            dev = sc.get_microphone(id=str(spk.name), include_loopback=True)
+        with dev.recorder(samplerate=44100, blocksize=512) as rec:
+            data = rec.record(numframes=44100)
+        import numpy as np
+        rms = float(np.sqrt(np.mean(np.square(data)))) if data.size else 0.0
+        result["db"] = 20.0 * np.log10(rms + 1e-9)
 
     def probe():
         try:
-            if input_name:
-                from .audio import find_input
-                dev = find_input(sc, input_name, input_loopback)
-                if dev is None:
-                    result["err"] = f"the chosen input '{input_name}' was not found"
-                    return
-                result["name"] = dev.name
-            else:
-                spk = sc.default_speaker()
-                result["name"] = spk.name
-                dev = sc.get_microphone(id=str(spk.name), include_loopback=True)
-            with dev.recorder(samplerate=44100, blocksize=512) as rec:
-                data = rec.record(numframes=44100)
-            import numpy as np
-            rms = float(np.sqrt(np.mean(np.square(data)))) if data.size else 0.0
-            result["db"] = 20.0 * np.log10(rms + 1e-9)
+            with windows_audio():                         # a thread of its own: COM must run here too
+                measure()
         except Exception as e:
             result["err"] = str(e)
 

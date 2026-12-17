@@ -19,7 +19,7 @@ import time
 from urllib.parse import parse_qs, urlparse
 
 from . import __version__, checks, runtime, tuya
-from .audio import AudioFileError, AudioSource
+from .audio import AudioFileError, AudioSource, windows_audio
 from .dashboard import Dashboard, _make_handler, lan_ips, validate
 from .engine import MAX_LATENCY_MS, PAUSE_COLOUR, Engine
 from .lamps import DP_MODES, Bulb, halt_all
@@ -268,7 +268,11 @@ class ShowRunner:
         return d
 
     def _run(self, opts, halt):
-        bulbs, src, engine = [], None, None
+        with windows_audio():                                # the sound card is used from this thread
+            self._show(opts, halt)
+
+    def _show(self, opts, halt):
+        bulbs, src, engine, gen = [], None, None, None
         persist = not opts.get("sim") and not opts.get("file")
         dp = "colour"
         try:
@@ -340,6 +344,11 @@ class ShowRunner:
             log(f"app: show crashed: {e!r}")
             self.info["error"] = f"The show stopped: {e.__class__.__name__}: {e}"
         finally:
+            if gen is not None:
+                try:
+                    gen.close()                              # releases the sound card here, while COM still runs
+                except Exception as e:
+                    log(f"app: closing the audio input: {e!r}")
             if src is not None:
                 src.halt()
                 src.close()
@@ -469,10 +478,43 @@ def list_recordings(extra=()):
 # --------------------------------------------------------------------------
 # things only this PC can do: a file dialog, opening files and folders, the window
 # --------------------------------------------------------------------------
+def in_sta_thread(fn):
+    """Windows: run fn() in a new thread with COM in single-threaded mode and return its result.
+
+    The file dialog and Explorer want that mode. The web server's threads may already run COM in the other
+    (multithreaded) mode for the sound card, and a thread can't switch.
+    """
+    if os.name != "nt":
+        return fn()
+    out = {}
+
+    def run():
+        import ctypes
+        ole32 = ctypes.windll.ole32
+        hr = ole32.CoInitializeEx(None, 0x2 | 0x4)       # COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE
+        try:
+            out["value"] = fn()
+        except BaseException as e:                       # handed over to the caller below
+            out["error"] = e
+        finally:
+            if hr in (0, 1):
+                ole32.CoUninitialize()
+    th = threading.Thread(target=run, daemon=True)
+    th.start()
+    th.join()
+    if "error" in out:
+        raise out["error"]
+    return out.get("value")
+
+
 def choose_audio_file():
     """Windows file dialog for a recording. Returns the path, "" when cancelled, None when not possible."""
     if os.name != "nt":
         return None
+    return in_sta_thread(_file_dialog)
+
+
+def _file_dialog():
     try:
         import ctypes
         from ctypes import wintypes
@@ -517,7 +559,7 @@ def open_path(path):
     """Open a file or folder with its normal program (Explorer, the browser, ...)."""
     try:
         if os.name == "nt":
-            os.startfile(path)                               # noqa: S606 (local file chosen by the app)
+            in_sta_thread(lambda: os.startfile(path))       # noqa: S606 (local file chosen by the app)
         elif sys.platform == "darwin":
             subprocess.Popen(["open", path])
         else:

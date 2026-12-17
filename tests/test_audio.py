@@ -1,5 +1,11 @@
-"""WAV reader for all common formats, and exact block sizes."""
+"""Audio: the WAV reader for all common formats, exact block sizes, finding the input, and the live sound
+card (released when the show stops; on Windows COM must run in every thread that uses it)."""
+import json
+import os
 import struct
+import subprocess
+import sys
+import threading
 
 import numpy as np
 import pytest
@@ -91,3 +97,90 @@ def test_find_input_by_name_and_kind():
     assert find_input(sc, "DDJ-FLX4 (Pioneer DJ)", loopback=False) is devs[0]
     assert find_input(sc, "Speakers", loopback=False) is devs[1]     # no microphone of that name: take it anyway
     assert find_input(sc, "Headset") is None
+
+
+def test_stopping_live_audio_releases_the_sound_card(fake_soundcard):
+    from lscdj import runtime
+    from lscdj.audio import AudioSource
+    runtime.reset()
+    gen = AudioSource().blocks()
+    b = next(gen)
+    assert b.shape == (512,) and b.dtype == np.float32 and fake_soundcard.log == ["open"]
+    gen.close()                                          # what the app does when the show stops
+    assert fake_soundcard.log == ["open", "closed"]
+
+
+def _com_apartment():
+    """Windows: COM's mode in this thread: "single", "multi", "implicit multi" or "none"."""
+    import ctypes
+    kind, qualifier = ctypes.c_int(), ctypes.c_int()
+    hr = ctypes.windll.ole32.CoGetApartmentType(ctypes.byref(kind), ctypes.byref(qualifier))
+    if hr != 0:
+        return "none"
+    if kind.value == 1:                                  # APTTYPE_MTA
+        return "implicit multi" if qualifier.value == 1 else "multi"
+    return "single" if kind.value in (0, 3) else str(kind.value)   # APTTYPE_STA, APTTYPE_MAINSTA
+
+
+def _in_new_thread(fn):
+    out = []
+    th = threading.Thread(target=lambda: out.append(fn()))
+    th.start()
+    th.join()
+    return out[0]
+
+
+@pytest.mark.skipif(os.name != "nt", reason="COM only exists on Windows")
+def test_com_modes_on_windows():
+    from lscdj.app import in_sta_thread
+    from lscdj.audio import windows_audio
+
+    def with_audio():
+        with windows_audio():
+            return _com_apartment()
+    assert _in_new_thread(with_audio) == "multi"         # what soundcard needs, in any thread
+    assert _in_new_thread(lambda: in_sta_thread(_com_apartment)) == "single"   # the file dialog and Explorer
+
+
+SOUNDCARD_IN_THREADS = r'''
+import json, sys, threading
+sys.path.insert(0, sys.argv[1])
+from lscdj.audio import windows_audio
+
+out = {}
+
+def settings_page():
+    import soundcard  # noqa: F401  (soundcard starts COM in this thread only)
+
+def show(key, fixed):
+    import soundcard as sc
+    try:
+        if fixed:
+            with windows_audio():
+                sc.all_microphones(include_loopback=True)
+        else:
+            sc.all_microphones(include_loopback=True)
+        out[key] = "ok"
+    except Exception as e:
+        out[key] = repr(e)
+
+for target, args in ((settings_page, ()), (show, ("without", False)), (show, ("with", True))):
+    th = threading.Thread(target=target, args=args)
+    th.start()
+    th.join()
+print(json.dumps(out))
+'''
+
+
+@pytest.mark.skipif(os.name != "nt", reason="COM only exists on Windows")
+def test_sound_card_works_in_every_thread_on_windows():
+    """The bug of 2.1.0: soundcard was imported in a thread that had ended (the Settings page or the check), and
+    the show's thread then got "Error 0x800401f0". In a fresh Python, where nothing has started COM yet."""
+    pytest.importorskip("soundcard")
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    r = subprocess.run([sys.executable, "-c", SOUNDCARD_IN_THREADS, root], capture_output=True, text=True,
+                       timeout=120)
+    assert r.returncode == 0, r.stderr
+    out = json.loads(r.stdout.strip().splitlines()[-1])
+    assert "0x800401f0" in out["without"], out           # the error as it happened
+    assert "0x800401f0" not in out["with"], out          # (no sound card on a test server is fine)

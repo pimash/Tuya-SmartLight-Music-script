@@ -31,6 +31,10 @@ jobs:
           python-version: ${{ matrix.python }}
       - name: Install
         run: python -m pip install numpy pytest tinytuya
+      # the Windows-only tests of the sound card in several threads (COM) need the real soundcard package
+      - name: Install soundcard (Windows)
+        if: runner.os == 'Windows'
+        run: python -m pip install soundcard
       - name: Tests (synthetic tracks, simulated lamps)
         run: python -m pytest -q
       - name: Same light show as v1.0.0
