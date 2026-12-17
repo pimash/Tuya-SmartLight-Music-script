@@ -1,0 +1,1025 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0b0d12">
+<title>LSC DJ Sync</title>
+<style>
+  :root {
+    --bg: #0b0d12; --side: #0f1218; --card: #141821; --card2: #1a1f2b; --line: #262c3b; --text: #e8ecf4;
+    --muted: #8b94a8; --accent: #7c8cff; --ok: #22c55e; --warn: #f59e0b; --bad: #ef4444; --radius: 16px;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
+    font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  a { color: #aab6ff; }
+  [hidden] { display: none !important; }
+  .shell { display: grid; grid-template-columns: 228px 1fr; min-height: 100%; }
+  aside { background: var(--side); border-right: 1px solid var(--line); padding: 18px 14px; display: flex;
+    flex-direction: column; gap: 18px; position: sticky; top: 0; height: 100vh; }
+  .brand { display: flex; align-items: center; gap: 11px; padding: 2px 6px 6px; }
+  .brand b { display: block; font-size: 16px; letter-spacing: .2px; }
+  .brand small { color: var(--muted); font-size: 12px; }
+  .logo { display: flex; gap: 4px; }
+  .logo i { width: 11px; height: 11px; border-radius: 50%; display: block; }
+  .logo i:nth-child(1) { background: #ff5d73; box-shadow: 0 0 10px #ff5d73; }
+  .logo i:nth-child(2) { background: #ffb547; box-shadow: 0 0 10px #ffb547; margin-top: -5px; }
+  .logo i:nth-child(3) { background: #7c8cff; box-shadow: 0 0 10px #7c8cff; }
+  nav { display: flex; flex-direction: column; gap: 4px; }
+  nav button { display: flex; align-items: center; gap: 11px; width: 100%; text-align: left; background: transparent;
+    border: 1px solid transparent; color: #c7cdda; padding: 10px 12px; border-radius: 11px; font-size: 15px;
+    min-height: 0; }
+  nav button svg { width: 19px; height: 19px; flex: none; opacity: .85; }
+  nav button:hover { background: #161a24; }
+  nav button.on { background: #1c2233; border-color: #2c3450; color: #fff; }
+  .navfoot { margin-top: auto; display: flex; flex-direction: column; gap: 10px; }
+  .status { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); padding: 0 6px; }
+  .status i { width: 9px; height: 9px; border-radius: 50%; background: #4a5266; }
+  .status.live i { background: var(--ok); box-shadow: 0 0 10px var(--ok); }
+  .status.busy i { background: var(--warn); }
+  main { padding: 26px 30px 40px; max-width: 1180px; width: 100%; }
+  .pagehead { margin-bottom: 18px; }
+  .pagehead h1 { margin: 0 0 4px; font-size: 26px; letter-spacing: .2px; }
+  .pagehead p { margin: 0; color: var(--muted); max-width: 760px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; }
+  .card h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .8px; color: var(--muted); margin: 0 0 12px;
+    font-weight: 650; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 14px; }
+  .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 14px; }
+  .span2 { grid-column: span 2; }
+  @media (max-width: 980px) { .grid, .grid3 { grid-template-columns: 1fr; } .span2 { grid-column: auto; }
+    .shell { grid-template-columns: 1fr; } aside { position: static; height: auto; flex-direction: row; flex-wrap: wrap; }
+    nav { flex-direction: row; flex-wrap: wrap; } .navfoot { margin: 0 0 0 auto; flex-direction: row; } }
+  button { font: inherit; color: var(--text); background: var(--card2); border: 1px solid var(--line);
+    border-radius: 12px; padding: 9px 14px; cursor: pointer; min-height: 40px; }
+  button:hover { border-color: #3a4258; }
+  button:active { transform: translateY(1px); }
+  button:disabled { opacity: .45; cursor: default; transform: none; }
+  button.primary { background: #263063; border-color: #3a4690; }
+  button.primary:hover { border-color: #5563c2; }
+  button.danger { background: #3a1820; border-color: #6a2a36; }
+  button.ghost { background: transparent; }
+  button.mini { min-height: 32px; padding: 5px 10px; font-size: 13px; border-radius: 9px; }
+  .row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .hint { color: var(--muted); font-size: 13.5px; margin: 4px 0 0; }
+  .muted { color: var(--muted); }
+  input[type=text], input[type=password], input[type=number], select {
+    font: inherit; color: var(--text); background: #10131a; border: 1px solid var(--line); border-radius: 10px;
+    padding: 9px 11px; min-height: 40px; width: 100%; }
+  input:focus, select:focus, button:focus-visible { outline: 2px solid #4f5fd0; outline-offset: 1px; }
+  label.field { display: block; margin-top: 12px; }
+  label.field > span { display: block; font-size: 13px; color: var(--muted); margin-bottom: 6px; }
+  .check { display: flex; gap: 11px; align-items: flex-start; margin-top: 12px; cursor: pointer; }
+  .check input { width: 19px; height: 19px; margin: 2px 0 0; accent-color: var(--accent); flex: none; }
+  .check small { display: block; color: var(--muted); font-size: 12.5px; }
+  .seg { display: flex; background: #10131a; border: 1px solid var(--line); border-radius: 12px; padding: 3px; gap: 3px; }
+  .seg button { flex: 1; border: 0; background: transparent; padding: 7px 6px; min-height: 36px; border-radius: 9px;
+    font-size: 14px; }
+  .seg button[aria-pressed="true"] { background: #2b3350; color: #fff; }
+  .themes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .theme { padding: 7px 6px 8px; border-radius: 12px; text-align: center; font-size: 12px; min-height: 0; }
+  .theme .sw { height: 20px; border-radius: 7px; margin-bottom: 5px; }
+  .theme[aria-pressed="true"] { border-color: #fff; box-shadow: 0 0 0 1px #fff inset; }
+  .toggle { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; }
+  .toggle .t small { display: block; color: var(--muted); font-size: 12.5px; }
+  .switch { position: relative; width: 52px; height: 30px; flex: none; padding: 0; border-radius: 99px; min-height: 0; }
+  .switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%;
+    background: #8b94a8; transition: left 120ms, background 120ms; }
+  .switch[aria-pressed="true"] { background: #2b5d3d; border-color: #2f8a52; }
+  .switch[aria-pressed="true"]::after { left: 25px; background: #fff; }
+  input[type=range] { width: 100%; accent-color: var(--accent); height: 28px; }
+
+  /* show */
+  .hero { display: grid; grid-template-columns: 1fr 340px; gap: 14px; }
+  @media (max-width: 980px) { .hero { grid-template-columns: 1fr; } }
+  .stage { background: radial-gradient(120% 140% at 50% 0%, #171c29 0%, #0b0d12 72%); border: 1px solid var(--line);
+    border-radius: var(--radius); padding: 30px 14px 20px; display: flex; justify-content: space-around;
+    align-items: center; gap: 8px; flex-wrap: wrap; min-height: 250px; position: relative; }
+  .stage .empty { color: var(--muted); text-align: center; max-width: 360px; }
+  .lamp { display: flex; flex-direction: column; align-items: center; gap: 12px; min-width: 96px; }
+  .bulb { width: 104px; height: 104px; border-radius: 50%; border: 1px solid #2a3142; background: #10131a;
+    transition: background-color 60ms linear, box-shadow 60ms linear; }
+  .lname { font-size: 13px; color: #c7cdda; max-width: 140px; text-align: center; overflow: hidden;
+    text-overflow: ellipsis; white-space: nowrap; }
+  .lname i { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 6px; background: #4a5266; }
+  .lname i.ok { background: var(--ok); } .lname i.bad { background: var(--bad); }
+  .control { display: flex; flex-direction: column; }
+  .bigstate { font-size: 22px; font-weight: 750; }
+  .bigstate.on { color: #7ee2a8; }
+  .startbtn { margin-top: 14px; min-height: 56px; font-size: 18px; font-weight: 700; border-radius: 14px;
+    background: linear-gradient(180deg, #3346c9, #2a3aa8); border-color: #4b5ee0; }
+  .startbtn.stop { background: linear-gradient(180deg, #a52a3a, #8a2030); border-color: #c4404f; }
+  .err { margin-top: 12px; background: #2a1418; border: 1px solid #5a2430; color: #ffb4bd; border-radius: 12px;
+    padding: 10px 12px; font-size: 14px; }
+  .note { margin-top: 12px; background: #141c2e; border: 1px solid #2a3758; color: #c3ccf0; border-radius: 12px;
+    padding: 10px 12px; font-size: 14px; }
+  .chip { font-weight: 750; font-size: 13px; padding: 5px 11px; border-radius: 99px; letter-spacing: .6px;
+    text-transform: uppercase; background: #2a3142; }
+  .m-ambient { background: #233056; color: #a9b9ff; } .m-groove { background: #123a25; color: #7ee2a8; }
+  .m-buildup { background: #4a3109; color: #ffc46b; } .m-drop { background: #4c1414; color: #ff9b9b; }
+  .m-silence { background: #252b37; color: #9aa4b8; } .m-calibrate { background: #e8ecf4; color: #10131a; }
+  .fx { color: var(--muted); font-size: 13px; }
+  .kv { display: grid; grid-template-columns: auto 1fr; gap: 7px 16px; margin-top: 12px; font-size: 14px; align-items: center; }
+  .kv > span { color: var(--muted); }
+  .bar { height: 8px; border-radius: 99px; background: #232938; overflow: hidden; }
+  .bar > div { height: 100%; width: 0; background: linear-gradient(90deg, #4f7cff, #22c55e, #f59e0b, #ef4444);
+    background-size: 300px 100%; transition: width 120ms linear; }
+  .dots { display: flex; gap: 7px; }
+  .dots i { width: 14px; height: 14px; border-radius: 50%; background: #262c3b; transition: background 60ms; }
+  .dots i.on { background: var(--accent); box-shadow: 0 0 10px var(--accent); }
+  .dots i.one { outline: 1px solid #3a4258; outline-offset: 2px; }
+  .cells { display: flex; gap: 4px; flex-wrap: wrap; }
+  .cells i { width: 16px; height: 10px; border-radius: 3px; background: #262c3b; }
+  .cells i.done { background: #3a4462; } .cells i.on { background: var(--accent); }
+  .big { font-size: 34px; font-weight: 750; font-variant-numeric: tabular-nums; }
+  .big small { font-size: 15px; color: var(--muted); font-weight: 500; margin-left: 3px; }
+  .tbtns { display: grid; grid-template-columns: 1fr auto auto; gap: 8px; align-items: center; margin: 6px 0; }
+  .tbtns small { display: block; color: var(--muted); font-size: 12px; }
+  .log { list-style: none; margin: 0; padding: 0; max-height: 260px; overflow: auto; font-size: 13.5px; }
+  .log li { display: flex; gap: 10px; padding: 6px 2px; border-bottom: 1px solid #1d2230; }
+  .log li:last-child { border-bottom: 0; }
+  .log time { color: var(--muted); font-variant-numeric: tabular-nums; min-width: 44px; }
+  .log .k-drop { color: #ff9b9b; font-weight: 650; } .log .k-setting { color: var(--muted); }
+  .phone { display: flex; gap: 16px; align-items: center; }
+  .phone img { width: 132px; height: 132px; background: #fff; border-radius: 10px; padding: 6px; flex: none; }
+  .phone code { font-size: 12.5px; word-break: break-all; color: #c7cdda; }
+  .placeholder { color: var(--muted); padding: 18px 4px; }
+
+  /* lamps */
+  .lamprows { display: flex; flex-direction: column; gap: 8px; }
+  #lampsList { --lcols: 34px 1.3fr 1fr 48px 82px 54px 84px 76px; }
+  .lrow { display: grid; grid-template-columns: var(--lcols); gap: 10px; align-items: center;
+    background: #11151d; border: 1px solid var(--line); border-radius: 12px; padding: 8px 10px; }
+  .lrow.lit { border-color: #f5d76e; box-shadow: 0 0 0 1px #f5d76e inset, 0 0 22px rgba(245, 215, 110, .18); }
+  .lrow.off { opacity: .55; }
+  .lrow .pos { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font-weight: 750;
+    background: #222a3d; font-size: 14px; border: 2px solid transparent; }
+  .lrow .pos.ok { border-color: var(--ok); } .lrow .pos.bad { border-color: var(--bad); }
+  .lrow .ver { color: var(--muted); font-size: 13px; }
+  .lrow .arrows { display: flex; gap: 4px; }
+  .lhead { display: grid; grid-template-columns: var(--lcols); gap: 10px; padding: 0 10px 2px;
+    color: var(--muted); font-size: 12px; }
+  .lit-banner { margin-top: 12px; display: flex; align-items: center; gap: 12px; background: #2a2510; border: 1px solid #5c5020;
+    color: #f8e7a8; padding: 10px 12px; border-radius: 12px; }
+  .steps { margin: 0; padding-left: 20px; color: #c7cdda; font-size: 14px; }
+  .steps li { margin: 6px 0; }
+  .steps b { color: #fff; }
+  .twocol { display: grid; grid-template-columns: 1.15fr 1fr; gap: 20px; }
+  @media (max-width: 980px) { .twocol { grid-template-columns: 1fr; } }
+  .joblog { background: #0d1016; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin-top: 12px;
+    font: 12.5px/1.5 ui-monospace, "Cascadia Mono", Consolas, monospace; white-space: pre-wrap; max-height: 230px;
+    overflow: auto; color: #c7cdda; }
+  .progress { height: 10px; border-radius: 99px; background: #232938; overflow: hidden; margin-top: 12px; }
+  .progress > div { height: 100%; width: 0; background: linear-gradient(90deg, #4f7cff, #7c8cff); transition: width 200ms; }
+  .progress.indet > div { width: 35%; animation: slide 1.2s infinite ease-in-out; }
+  @keyframes slide { 0% { transform: translateX(-100%); } 100% { transform: translateX(300%); } }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th { text-align: left; color: var(--muted); font-weight: 600; font-size: 12.5px; padding: 6px 8px; }
+  td { padding: 8px; border-top: 1px solid #1d2230; vertical-align: middle; }
+  td.num { font-variant-numeric: tabular-nums; color: #c7cdda; }
+  .tiles { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; margin-top: 12px; }
+  @media (max-width: 980px) { .tiles { grid-template-columns: repeat(3, 1fr); } }
+  .tile { background: #11151d; border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; }
+  .tile .l { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .6px; }
+  .tile .v { font-size: 22px; font-weight: 750; margin-top: 2px; }
+  .tile .s { color: var(--muted); font-size: 12.5px; }
+
+  /* check */
+  .cgroup { margin-top: 14px; }
+  .cgroup h3 { margin: 0 0 6px; font-size: 14px; color: #c7cdda; }
+  .citem { display: grid; grid-template-columns: 26px 200px 1fr; gap: 10px; padding: 7px 4px; border-top: 1px solid #1d2230;
+    align-items: start; font-size: 14px; }
+  .icon { width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 800; }
+  .i-ok { background: #123a25; color: #7ee2a8; } .i-warn { background: #4a3109; color: #ffc46b; }
+  .i-bad { background: #4c1414; color: #ff9b9b; } .i-info { background: #222a3d; color: #9aa4b8; }
+  .verdict { margin-top: 14px; padding: 12px 14px; border-radius: 12px; font-weight: 650; }
+  .verdict.good { background: #10291b; border: 1px solid #1e5a37; color: #9ff0c0; }
+  .verdict.badv { background: #2a1418; border: 1px solid #5a2430; color: #ffb4bd; }
+
+  /* settings */
+  .inputs { display: flex; flex-direction: column; gap: 6px; }
+  .opt { display: flex; gap: 11px; align-items: flex-start; padding: 9px 11px; border: 1px solid var(--line);
+    border-radius: 11px; background: #11151d; cursor: pointer; }
+  .opt input { margin-top: 3px; accent-color: var(--accent); }
+  .opt small { display: block; color: var(--muted); font-size: 12.5px; }
+  .tag { font-size: 11px; text-transform: uppercase; letter-spacing: .6px; color: var(--muted); border: 1px solid var(--line);
+    border-radius: 99px; padding: 1px 7px; margin-left: 6px; }
+
+  /* calibration dialog */
+  .overlay { position: fixed; inset: 0; background: rgba(5, 7, 10, .72); display: grid; place-items: center; z-index: 20; }
+  .dialog { width: min(620px, 92vw); background: var(--card); border: 1px solid #333b52; border-radius: 18px; padding: 22px;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, .5); }
+  .dialog h2 { font-size: 20px; text-transform: none; letter-spacing: .1px; color: var(--text); margin: 0 0 6px; }
+  .posbtns { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 16px; }
+  .posbtns button { min-height: 64px; font-size: 17px; font-weight: 700; }
+  .stepdots { display: flex; gap: 6px; margin-top: 4px; }
+  .stepdots i { width: 26px; height: 6px; border-radius: 99px; background: #262c3b; }
+  .stepdots i.done { background: #4f5fd0; } .stepdots i.on { background: #f5d76e; }
+  .toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%) translateY(80px); background: #222a3d;
+    border: 1px solid #39425c; padding: 10px 16px; border-radius: 12px; transition: transform 200ms, opacity 200ms;
+    font-size: 14px; opacity: 0; pointer-events: none; z-index: 30; max-width: 80vw; }
+  .toast.show { transform: translateX(-50%) translateY(0); opacity: 1; }
+  .gate { max-width: 440px; margin: 18vh auto; padding: 22px; }
+  .bye { max-width: 520px; margin: 22vh auto; text-align: center; }
+</style>
+</head>
+<body>
+<div class="gate card" id="gate" hidden>
+  <h2>Open LSC DJ Sync</h2>
+  <p class="hint">Use the link that LSC DJ Sync shows in its black window, or type the code (the part after <b>?k=</b>).</p>
+  <input type="text" id="gateIn" autocomplete="off" spellcheck="false" placeholder="code" style="margin:12px 0">
+  <button class="primary" id="gateBtn">Open</button>
+</div>
+
+<div class="bye" id="bye" hidden>
+  <h1>LSC DJ Sync has stopped</h1>
+  <p class="muted">You can close this window. Double-click start.bat to open it again.</p>
+</div>
+
+<div class="shell" id="shell" hidden>
+  <aside>
+    <div class="brand"><div class="logo"><i></i><i></i><i></i></div>
+      <div><b>LSC DJ Sync</b><small>version __VERSION__</small></div></div>
+    <nav id="nav">
+      <button data-page="show"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M10 8.5v7l6-3.5z" fill="currentColor" stroke="none"/></svg>Show</button>
+      <button data-page="lamps"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2V16h5v-.1c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z"/></svg>Lamps</button>
+      <button data-page="analyze"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12h3l3-7 4 14 3-7h5"/></svg>Analyze</button>
+      <button data-page="check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 6 9 17l-5-5"/></svg>Check</button>
+      <button data-page="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Settings</button>
+    </nav>
+    <div class="navfoot">
+      <div class="status" id="navStatus"><i></i><span>Show stopped</span></div>
+      <button class="ghost" id="quit">Quit LSC DJ Sync</button>
+    </div>
+  </aside>
+
+  <main>
+    <!-- ============================ SHOW ============================ -->
+    <section class="page" id="page-show">
+      <div class="pagehead"><h1>Show</h1>
+        <p>Start the show and play your music. Everything is automatic: the program hears the beat, the buildups
+          and the drops, and moves your lamps along.</p></div>
+      <div class="hero">
+        <div class="stage" id="stage"></div>
+        <div class="card control">
+          <div class="bigstate" id="showState">Ready</div>
+          <div class="hint" id="showSub"></div>
+          <button class="startbtn" id="startBtn">Start the show</button>
+          <label class="check"><input type="checkbox" id="optRecord"><span>Record this set
+            <small>to analyze it afterwards (about 300 MB per hour)</small></span></label>
+          <label class="check"><input type="checkbox" id="optSim"><span>Without lamps
+            <small>the light only on this screen, to try it out</small></span></label>
+          <label class="check"><input type="checkbox" id="optSafe"><span>Safe mode
+            <small>at most 3 flashes per second</small></span></label>
+          <div class="err" id="showErr" hidden></div>
+          <div class="note" id="showRec" hidden></div>
+        </div>
+      </div>
+
+      <div class="grid">
+        <section class="card">
+          <h2>Now in the music</h2>
+          <div id="nowIdle" class="placeholder">Start the show to see what the program hears.</div>
+          <div id="nowLive" hidden>
+            <div class="row"><span class="chip" id="mode">--</span><span class="fx" id="fx"></span>
+              <span style="margin-left:auto" class="big"><span id="bpm">--</span><small>BPM</small></span></div>
+            <div class="kv">
+              <span>Key</span><b id="key">--</b>
+              <span>Level</span><b id="level">--</b>
+              <span>Energy</span><div class="bar"><div id="energy"></div></div>
+              <span>Beat</span><div class="dots" id="beats"><i class="one"></i><i></i><i></i><i></i></div>
+              <span>Phrase</span><div class="cells" id="cells"></div>
+            </div>
+          </div>
+        </section>
+
+        <section class="card">
+          <h2>Timing</h2>
+          <div class="row"><div class="big"><span id="lat">--</span><small>ms ahead of the beat</small></div></div>
+          <p class="hint">Play a track with a clear kick and watch the lamps. In tuning mode they only flash white
+            on the beat.</p>
+          <div class="tbtns"><div>Light comes <b>after</b> the kick<small>send earlier</small></div>
+            <button data-lat="10">+10</button><button data-lat="50">+50</button></div>
+          <div class="tbtns"><div>Light comes <b>before</b> the kick<small>send later</small></div>
+            <button data-lat="-10">−10</button><button data-lat="-50">−50</button></div>
+          <div class="toggle"><div class="t">Tuning mode<small>only a white flash on every beat (starts the show)</small></div>
+            <button class="switch" id="calib" aria-pressed="false" aria-label="Tuning mode"></button></div>
+        </section>
+
+        <section class="card">
+          <h2>Light</h2>
+          <label class="field" style="margin-top:0"><span>Style</span><div class="seg" id="style"></div></label>
+          <label class="field"><span>Colours</span><div class="themes" id="themes"></div></label>
+          <div class="field" style="margin-top:12px"><span class="muted" style="font-size:13px">Maximum brightness:
+            <b id="maxv">100%</b></span><input type="range" id="maxb" min="5" max="100" step="5" value="100"></div>
+          <div class="row" style="margin-top:6px"><button id="newColor">New colour</button></div>
+          <div class="toggle"><div class="t">Normal light<small>pause the show: calm warm light, the music keeps being followed</small></div>
+            <button class="switch" id="pause" aria-pressed="false" aria-label="Normal light"></button></div>
+        </section>
+
+        <section class="card">
+          <h2>What happened</h2>
+          <ul class="log" id="log"><li><span class="hint">Nothing yet…</span></li></ul>
+        </section>
+
+        <section class="card span2" id="phoneCard">
+          <h2>On your phone</h2>
+          <div class="phone"><img id="qr" alt="QR code for the phone dashboard" hidden>
+            <div><p style="margin:0 0 6px">Scan the code with your phone's camera (same wifi as this PC) to see and
+              control the show from the DJ booth.</p><code id="phoneUrl"></code>
+              <p class="hint">If Windows asks about the firewall, allow "Private networks".</p></div></div>
+        </section>
+      </div>
+    </section>
+
+    <!-- ============================ LAMPS ============================ -->
+    <section class="page" id="page-lamps" hidden>
+      <div class="pagehead"><h1>Lamps</h1>
+        <p>Your lamps in the order they stand in the room, from left to right. With three lamps the middle one does
+          the bass and the outer two the mid and high sounds.</p></div>
+
+      <section class="card">
+        <h2>Your lamps</h2>
+        <div id="lampsEmpty" class="placeholder" hidden>No lamps yet. Get them from your Tuya account below: it takes
+          about a minute.</div>
+        <div id="lampsList" hidden>
+          <div class="lhead"><span>#</span><span>Name</span><span>IP address</span><span>Version</span>
+            <span>Delay (ms)</span><span>On</span><span></span><span></span></div>
+          <div class="lamprows" id="lampRows"></div>
+          <div class="lit-banner" id="litBanner" hidden><span id="litText"></span>
+            <button class="mini" id="litOff" style="margin-left:auto">All lamps back to normal</button></div>
+          <div class="row" style="margin-top:14px">
+            <button class="primary" id="calStart">Which lamp is where? (calibrate)</button>
+            <button id="lampsTest">Test the lamps</button>
+            <button id="lampsSave" disabled>Save changes</button>
+            <span class="hint" id="lampsDirty"></span>
+          </div>
+          <p class="hint">"Light up" makes one lamp bright white and the others dark, so you can see which one it is.
+            "Delay" holds back a lamp that reacts faster than the others.</p>
+        </div>
+        <div id="testBox" hidden>
+          <div class="progress indet" id="testProg"><div></div></div>
+          <div class="joblog" id="testLog"></div>
+          <div id="testTable"></div>
+        </div>
+      </section>
+
+      <section class="card" style="margin-top:14px">
+        <h2>Get your lamps from Tuya</h2>
+        <div class="twocol">
+          <div>
+            <p style="margin-top:0">LSC lamps are Tuya lamps. To control them directly over wifi the program needs a
+              secret key per lamp, which only the Tuya cloud knows. You fetch them once with a free Tuya developer
+              account:</p>
+            <ol class="steps">
+              <li>Put the lamps in the <b>Smart Life</b> app (not LSC Smart Connect: that account can't be linked).</li>
+              <li>Make a free account on <b>platform.tuya.com</b> (account type: skip).</li>
+              <li><b>Cloud → Development → Create Cloud Project</b>: development method <b>Smart Home</b>, data center
+                <b>Central Europe</b> (Netherlands, Belgium). In the tab <b>Service API</b>, <b>IoT Core</b> and
+                <b>Authorization Token Management</b> must be listed.</li>
+              <li>In the project: <b>Devices → Link Tuya App Account → Add App Account</b> (Automatic, Read Only
+                Status), then scan the QR code with Smart Life: <b>Me</b> tab, scan icon at the top right.</li>
+              <li>Copy the <b>Access ID</b> and <b>Access Secret</b> from the <b>Overview</b> tab into the boxes here.</li>
+            </ol>
+            <p class="hint">No lamps found, or an error? The message below says what to do. Step by step with
+              pictures and the usual problems: README, chapter "Get the keys of your lamps".</p>
+          </div>
+          <div>
+            <label class="field" style="margin-top:0"><span>Access ID (also called Client ID)</span>
+              <input type="text" id="tuyaId" autocomplete="off" spellcheck="false"></label>
+            <label class="field"><span>Access Secret (Client Secret)</span>
+              <input type="password" id="tuyaSecret" autocomplete="off" spellcheck="false"></label>
+            <label class="field"><span>Data center of your cloud project</span><select id="tuyaRegion"></select></label>
+            <div class="row" style="margin-top:14px"><button class="primary" id="tuyaGo">Get my lamps</button>
+              <span class="hint" id="tuyaSaved"></span></div>
+            <div id="tuyaBox" hidden>
+              <div class="progress indet" id="tuyaProg"><div></div></div>
+              <div class="joblog" id="tuyaLog"></div>
+              <div class="err" id="tuyaErr" hidden></div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </section>
+
+    <!-- ============================ ANALYZE ============================ -->
+    <section class="page" id="page-analyze" hidden>
+      <div class="pagehead"><h1>Analyze a recording</h1>
+        <p>See what the program does with a whole set, in a few minutes: the tempo, every buildup and drop, and a
+          preview where you play the recording and watch the lamps. In the report you can also check the beats by ear
+          and mark drops the program missed.</p></div>
+      <section class="card">
+        <h2>Choose a recording</h2>
+        <div class="row">
+          <button class="primary" id="chooseFile">Choose a file…</button>
+          <button id="openRecFolder">Open the recordings folder</button>
+          <span class="hint">WAV always works; mp3, flac and m4a need ffmpeg.</span>
+        </div>
+        <div class="row" id="pathRow" style="margin-top:12px" hidden>
+          <input type="text" id="pathIn" placeholder="Or paste the path of a file, e.g. C:\Users\you\Music\set.wav"
+            style="flex:1"><button id="pathGo">Analyze</button></div>
+        <p class="hint">Record a set by ticking "Record this set" on the Show page before you start.</p>
+      </section>
+
+      <section class="card" id="anaJob" style="margin-top:14px" hidden>
+        <h2 id="anaTitle">Analyzing</h2>
+        <div class="row"><div class="progress" style="flex:1;margin:0" id="anaProg"><div></div></div>
+          <b id="anaPct" style="min-width:52px;text-align:right">0%</b><button class="mini" id="anaCancel">Cancel</button></div>
+        <div class="err" id="anaErr" hidden></div>
+      </section>
+
+      <section class="card" id="anaResult" style="margin-top:14px" hidden>
+        <h2 id="anaResTitle">Result</h2>
+        <div class="tiles" id="anaTiles"></div>
+        <p class="hint" id="anaDrops"></p>
+        <div class="row" style="margin-top:12px"><button class="primary" id="openReport">Open the report</button>
+          <span class="hint">In the report: press Play and switch on <b>Beat click</b> to hear a tick on every beat
+            the program found; mark missed or false drops.</span></div>
+      </section>
+
+      <section class="card" style="margin-top:14px">
+        <h2>Your recordings</h2>
+        <div id="recEmpty" class="placeholder" hidden>No recordings yet.</div>
+        <table id="recTable" hidden><thead><tr><th>Recording</th><th>Date</th><th>Length</th><th>Size</th><th></th></tr></thead>
+          <tbody id="recRows"></tbody></table>
+      </section>
+    </section>
+
+    <!-- ============================ CHECK ============================ -->
+    <section class="page" id="page-check" hidden>
+      <div class="pagehead"><h1>Check</h1>
+        <p>Is everything ready for a set? This checks Python and the packages, your settings, every lamp (reachable?
+          key right? how fast?) and the sound.</p></div>
+      <section class="card">
+        <div class="row"><button class="primary" id="checkGo">Run the check</button>
+          <span class="hint" id="checkWhen"></span></div>
+        <div class="progress indet" id="checkProg" hidden><div></div></div>
+        <div id="checkOut"></div>
+      </section>
+    </section>
+
+    <!-- ============================ SETTINGS ============================ -->
+    <section class="page" id="page-settings" hidden>
+      <div class="pagehead"><h1>Settings</h1>
+        <p>Saved right away and used every time you start the show. Style, colours, brightness and timing are on the
+          Show page.</p></div>
+      <div class="grid">
+        <section class="card">
+          <h2>Sound</h2>
+          <p class="hint" style="margin-top:0">Where the program listens. Normally: what you hear on this PC.</p>
+          <div class="inputs" id="inputs" style="margin-top:10px"><div class="placeholder">Looking for sound devices…</div></div>
+          <div class="row" style="margin-top:10px"><button class="mini" id="inputsRefresh">Look again</button></div>
+          <p class="hint">rekordbox with an ASIO driver takes the sound card for itself. Then turn on
+            <b>PC MASTER OUT</b> in rekordbox, or choose your controller's input here.</p>
+        </section>
+        <section class="card">
+          <h2>Lamp control</h2>
+          <label class="field" style="margin-top:0"><span>How colours are sent</span><div class="seg" id="dp"></div></label>
+          <p class="hint">colour: the lamps fade a little by themselves (smooth). control and music: jump right away
+            (tighter on the beat). Try them in tuning mode and keep the tightest.</p>
+          <label class="field"><span>Brightness curve</span><div class="seg" id="gamma">
+            <button data-v="1">Linear</button><button data-v="2">Even to the eye</button></div></label>
+          <p class="hint">Even to the eye: dimming looks just as smooth near the top as near the bottom. Try it if
+            the light barely seems to change in loud parts.</p>
+          <h2 style="margin-top:22px">Every show</h2>
+          <div class="toggle" style="margin-top:0"><div class="t">Safe mode<small>at most 3 flashes per second</small></div>
+            <button class="switch" id="setSafe" aria-pressed="false" aria-label="Safe mode"></button></div>
+          <div class="toggle"><div class="t">Record every set<small>saved in the recordings folder</small></div>
+            <button class="switch" id="setRecord" aria-pressed="false" aria-label="Record every set"></button></div>
+        </section>
+        <section class="card span2">
+          <h2>Program</h2>
+          <div class="kv" style="margin-top:0"><span>Version</span><b>__VERSION__</b>
+            <span>Folder</span><span><code id="folder"></code></span>
+            <span>Phone</span><span><code id="phoneUrl2"></code></span></div>
+          <div class="row" style="margin-top:12px"><button id="openFolder">Open the program folder</button></div>
+        </section>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- calibration: which lamp is where? -->
+<div class="overlay" id="cal" hidden>
+  <div class="dialog">
+    <div id="calAsk">
+      <h2>Which lamp is lit now?</h2>
+      <div class="stepdots" id="calDots"></div>
+      <p class="hint" id="calHint">One lamp is bright white, the others are dark. Look at your lamps and click where
+        the white one stands.</p>
+      <div class="posbtns" id="calPos"></div>
+      <div class="row" style="margin-top:14px"><button class="ghost" id="calNone">I don't see a lamp light up</button>
+        <button class="ghost" id="calCancel" style="margin-left:auto">Cancel</button></div>
+    </div>
+    <div id="calDone" hidden>
+      <h2>Done</h2>
+      <p class="hint">From left to right:</p>
+      <ol class="steps" id="calList"></ol>
+      <label class="check"><input type="checkbox" id="calRename" checked><span>Name the lamps after their place
+        <small id="calRenameHint"></small></span></label>
+      <div class="row" style="margin-top:16px"><button class="primary" id="calSave">Save</button>
+        <button class="ghost" id="calCancel2">Cancel</button></div>
+    </div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+"use strict";
+const THEMES = __THEMES__, STYLES = __STYLES__, DP_MODES = __DP_MODES__, REGIONS = __REGIONS__;
+const $ = (id) => document.getElementById(id);
+const params = new URLSearchParams(location.search);
+let token = params.get("k") || localStorage.getItem("lscdj_token") || "";
+let S = null;                 // app state (/api/app)
+let es = null, live = null, lampCount = -1, lastBeat = -1;
+let editLamps = null;         // lamp list being edited on the Lamps page
+let lampsSig = "";            // what the lamp rows show now (only rebuilt when it changes, so no click gets lost)
+const jobSig = {};            // kind -> what was rendered last
+
+// ---------------------------------------------------------------- helpers
+function toast(msg) { const t = $("toast"); t.textContent = msg; t.classList.add("show");
+  clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove("show"), 2600); }
+function mmss(t) { t = Math.max(0, Math.floor(t)); const h = Math.floor(t / 3600), m = Math.floor(t % 3600 / 60), s = t % 60;
+  return h ? `${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}` : `${m}:${String(s).padStart(2, "0")}`; }
+function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
+function hexToRgb(h) { const n = parseInt(h.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; }
+function sizeStr(b) { return b > 1e9 ? (b / 1e9).toFixed(1) + " GB" : Math.round(b / 1e6) + " MB"; }
+function dateStr(t) { const d = new Date(t * 1000); return d.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) +
+  " " + d.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" }); }
+
+async function api(path, body) {
+  const opt = body === undefined ? {} : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) };
+  let r;
+  try { r = await fetch(`${path}${path.includes("?") ? "&" : "?"}k=${encodeURIComponent(token)}`, opt); }
+  catch (e) { throw new Error("No connection to LSC DJ Sync. Is its black window still open?"); }
+  const j = await r.json().catch(() => ({}));
+  if (r.status === 403 && !S) { showGate(); }
+  if (!r.ok) throw new Error(j.error || `Error ${r.status}`);
+  return j;
+}
+async function act(path, body, okMsg) {
+  try { const j = await api(path, body); if (okMsg) toast(okMsg); return j; }
+  catch (e) { toast(e.message); return null; }
+}
+
+// ---------------------------------------------------------------- navigation
+function showPage(name) {
+  if (!$("page-" + name)) name = "show";
+  document.querySelectorAll(".page").forEach((p) => p.hidden = p.id !== "page-" + name);
+  document.querySelectorAll("#nav button").forEach((b) => b.classList.toggle("on", b.dataset.page === name));
+  if (location.hash !== "#" + name) history.replaceState(null, "", "#" + name + location.search.replace(/^\?/, "?"));
+  if (name === "analyze") loadRecordings();
+  if (name === "settings") loadInputs();
+  if (name === "lamps") { editLamps = null; renderLampsPage(); }
+}
+document.querySelectorAll("#nav button").forEach((b) => b.onclick = () => showPage(b.dataset.page));
+
+// ---------------------------------------------------------------- shared controls
+function hueCss(h, l) { return `hsl(${h} 95% ${l}%)`; }
+function themeSwatch(hues) {
+  if (!hues) return "conic-gradient(from 90deg, #ff4d4d, #ffb84d, #e8ff4d, #4dff88, #4dd2ff, #7a4dff, #ff4dd2, #ff4d4d)";
+  const stops = hues.map((h, i) => `${hueCss(h, 55)} ${Math.round(100 * i / Math.max(1, hues.length - 1))}%`);
+  return `linear-gradient(90deg, ${stops.join(", ")})`;
+}
+function seg(el, opts, onPick) {
+  el.innerHTML = "";
+  for (const o of opts) {
+    const b = document.createElement("button");
+    b.textContent = o; b.dataset.v = o; b.setAttribute("aria-pressed", "false"); b.type = "button";
+    b.onclick = () => onPick(o); el.appendChild(b);
+  }
+}
+function setPressed(container, value) {
+  container.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.v === String(value))));
+}
+async function setLive(cmd, okMsg) {
+  try {
+    const j = await api("/api/set", cmd);
+    if (okMsg !== null) toast(okMsg || (j.applied === "saved" ? "Saved for the next show" : "Done"));
+    poll();
+  } catch (e) { toast(e.message); }
+}
+
+function buildStatic() {
+  seg($("style"), STYLES, (v) => setLive({ style: v }));
+  const th = $("themes"); th.innerHTML = "";
+  for (const [name, hues] of Object.entries(THEMES)) {
+    const b = document.createElement("button");
+    b.className = "theme"; b.dataset.v = name; b.type = "button"; b.setAttribute("aria-pressed", "false");
+    b.innerHTML = `<div class="sw" style="background:${themeSwatch(hues)}"></div>${name}`;
+    b.onclick = () => setLive({ theme: name }); th.appendChild(b);
+  }
+  document.querySelectorAll("[data-lat]").forEach((b) => b.onclick = () => setLive({ latency_delta: Number(b.dataset.lat) }, null));
+  $("pause").onclick = () => setLive({ pause: $("pause").getAttribute("aria-pressed") !== "true" }, null);
+  $("newColor").onclick = () => setLive({ new_colour: true }, "New colour on its way");
+  $("calib").onclick = () => {
+    const on = $("calib").getAttribute("aria-pressed") !== "true";
+    if (!S || !S.show.running) { if (on) startShow({ calibrate: true }); return; }
+    setLive({ calibrate: on }, null);
+  };
+  let rt = null;
+  $("maxb").oninput = () => { $("maxv").textContent = $("maxb").value + "%";
+    clearTimeout(rt); rt = setTimeout(() => setLive({ max_brightness: Number($("maxb").value) / 100 }, null), 200); };
+  seg($("dp"), DP_MODES, (v) => saveSetting({ dp: v }));
+  $("gamma").querySelectorAll("button").forEach((b) => b.onclick = () => saveSetting({ gamma: Number(b.dataset.v) }));
+  $("setSafe").onclick = () => saveSetting({ safe: $("setSafe").getAttribute("aria-pressed") !== "true" });
+  $("setRecord").onclick = () => saveSetting({ record: $("setRecord").getAttribute("aria-pressed") !== "true" });
+  $("tuyaRegion").innerHTML = REGIONS.map(([c, n]) => `<option value="${c}">${esc(n)} Data Center (${c})</option>`).join("");
+}
+async function saveSetting(d) { const j = await act("/api/settings", d, "Saved"); if (j) poll(); }
+
+// ---------------------------------------------------------------- show
+function startShow(extra) {
+  const opts = Object.assign({ record: $("optRecord").checked, sim: $("optSim").checked, safe: $("optSafe").checked }, extra || {});
+  $("startBtn").disabled = true;
+  act("/api/show/start", opts).then(() => { setTimeout(poll, 300); setTimeout(() => $("startBtn").disabled = false, 800); });
+}
+$("startBtn").onclick = () => {
+  if (S && (S.show.running || S.show.starting)) {
+    $("startBtn").disabled = true;
+    act("/api/show/stop", {}).then(() => { poll(); $("startBtn").disabled = false; });
+  } else startShow();
+};
+
+function bulbStyle(el, rgb, v) {
+  const [r, g, b] = hexToRgb(rgb || "#000000");
+  const m = Math.max(r, g, b, 1); v = Math.max(0, Math.min(1, v));
+  const fr = Math.round(r * 255 / m), fg = Math.round(g * 255 / m), fb = Math.round(b * 255 / m);
+  const w = 0.6 * v, a = 0.12 + 0.88 * v;             // a white-hot centre in the lamp's own colour
+  const cr = Math.round(fr + (255 - fr) * w), cg = Math.round(fg + (255 - fg) * w), cb = Math.round(fb + (255 - fb) * w);
+  el.style.background = `radial-gradient(circle at 50% 42%, rgba(${cr},${cg},${cb},${a}) 0%, rgba(${fr},${fg},${fb},${a}) 45%, rgba(${fr},${fg},${fb},${0.06 + 0.5 * v}) 78%, #10131a 100%)`;
+  el.style.boxShadow = `0 0 ${12 + 56 * v}px ${2 + 14 * v}px rgba(${fr},${fg},${fb},${0.9 * v})`;
+}
+function renderStage(lamps, liveMode) {
+  const st = $("stage");
+  if (!lamps.length) {
+    lampCount = -1;
+    st.innerHTML = `<div class="empty">No lamps yet.<br>Get them on the <a href="#lamps" id="toLamps">Lamps</a> page, or tick
+      "Without lamps" to try the show on screen.</div>`;
+    const a = $("toLamps"); if (a) a.onclick = (e) => { e.preventDefault(); showPage("lamps"); };
+    return;
+  }
+  if (lamps.length !== lampCount || st.querySelector(".empty")) {
+    st.innerHTML = "";
+    lamps.forEach(() => { const d = document.createElement("div"); d.className = "lamp";
+      d.innerHTML = `<div class="bulb"></div><div class="lname"><i></i><span></span></div>`; st.appendChild(d); });
+    lampCount = lamps.length;
+  }
+  lamps.forEach((l, i) => {
+    const el = st.children[i]; const bulb = el.firstChild;
+    if (liveMode) bulbStyle(bulb, l.rgb, l.v); else { bulb.style.background = "#10131a"; bulb.style.boxShadow = "none"; }
+    el.querySelector(".lname i").className = liveMode ? (l.ok ? "ok" : "bad") : "";
+    const rtt = liveMode && l.ok && l.rtt != null ? ` · ${l.rtt} ms` : "";
+    el.querySelector(".lname span").textContent = (l.name || `lamp ${i + 1}`) + rtt;
+    el.title = liveMode && !l.ok ? `${l.name}: ${l.err || "not connected"}` : (l.name || "");
+  });
+}
+
+function renderLive(s) {
+  live = s;
+  $("bpm").textContent = s.bpm ? s.bpm.toFixed(1) : "--";
+  $("mode").textContent = s.mode_name || s.mode || "--"; $("mode").className = `chip m-${s.mode}`;
+  $("fx").textContent = s.fx || "";
+  $("key").textContent = s.key || "--"; $("level").textContent = s.level || "--";
+  $("energy").style.width = `${Math.round(100 * Math.max(0, Math.min(1, s.energy || 0)))}%`;
+  const dots = $("beats").children;
+  for (let i = 0; i < 4; i++) dots[i].classList.toggle("on", i === s.beat_in_bar && s.bpm > 0);
+  const cells = $("cells");
+  if (cells.children.length !== s.phrase) cells.innerHTML = "<i></i>".repeat(s.phrase || 0);
+  for (let i = 0; i < (s.phrase || 0); i++) cells.children[i].className = i === s.bar_pos ? "on" : (i < s.bar_pos ? "done" : "");
+  renderStage(s.lamps || [], true);
+  renderControls(s.settings || {}, s.dp);
+  const ev = (s.events || []).slice().reverse(); const log = $("log");
+  const sig = ev.map((e) => e.t + e.text).join("|");
+  if (log.dataset.sig !== sig) {
+    log.dataset.sig = sig;
+    log.innerHTML = ev.length ? "" : `<li><span class="hint">Nothing yet…</span></li>`;
+    for (const e of ev) { const li = document.createElement("li");
+      li.innerHTML = `<time>${mmss(e.t)}</time><span class="k-${esc(e.kind)}">${esc(e.text)}</span>`; log.appendChild(li); }
+  }
+}
+function renderControls(st, dp) {
+  $("lat").textContent = st.latency_ms != null ? Math.round(st.latency_ms) : "--";
+  $("calib").setAttribute("aria-pressed", String(!!st.calibrate));
+  $("pause").setAttribute("aria-pressed", String(!!st.pause));
+  setPressed($("style"), st.style || "mix");
+  setPressed($("themes"), st.theme || "auto");
+  if (document.activeElement !== $("maxb") && st.max_brightness != null) {
+    $("maxb").value = Math.round(st.max_brightness * 100); $("maxv").textContent = $("maxb").value + "%"; }
+}
+
+function connectStream() {
+  if (es) return;
+  es = new EventSource(`/api/stream?k=${encodeURIComponent(token)}`);
+  es.onmessage = (m) => { try { const s = JSON.parse(m.data); if (!s.stopped && s.lamps && S && S.show.running) renderLive(s); } catch (e) { } };
+  es.onerror = () => { };
+}
+
+function renderShow() {
+  const sh = S.show, running = sh.running || sh.starting;
+  const enabled = S.lamps.filter((l) => l.enabled);
+  $("showState").textContent = sh.starting ? "Starting…" : sh.running ? (sh.calibrate ? "Tuning the timing" : "The show is running") : "Ready";
+  $("showState").className = "bigstate" + (sh.running ? " on" : "");
+  const inp = S.settings.input ? S.settings.input : "what you hear on this PC";
+  $("showSub").textContent = sh.running
+    ? `${sh.sim ? "On screen only" : sh.lamps + " lamp(s)"} · since ${new Date(sh.since * 1000).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })} · sound: ${inp}`
+    : `${enabled.length ? enabled.length + " lamp(s)" : "No lamps yet"} · sound: ${inp}`;
+  $("startBtn").textContent = running ? "Stop the show" : "Start the show";
+  $("startBtn").classList.toggle("stop", running);
+  ["optRecord", "optSim", "optSafe"].forEach((id) => $(id).disabled = running);
+  $("showErr").hidden = !sh.error; $("showErr").textContent = sh.error || "";
+  $("showRec").hidden = !(sh.running && sh.recording);
+  $("showRec").textContent = sh.recording ? `Recording to ${sh.recording}` : "";
+  $("nowIdle").hidden = sh.running; $("nowLive").hidden = !sh.running;
+  if (!sh.running) {
+    renderStage(enabled.map((l) => ({ name: l.name })), false);
+    renderControls(Object.assign({ calibrate: false, pause: false }, S.settings));
+  }
+  const ns = $("navStatus");
+  ns.className = "status " + (sh.running ? "live" : (S.job && S.job.state === "running") ? "busy" : "");
+  ns.querySelector("span").textContent = sh.running ? "Show running" : (S.job && S.job.state === "running") ? S.job.title + "…" : "Show stopped";
+  $("phoneUrl").textContent = S.phone || "(no network found)"; $("phoneUrl2").textContent = S.phone || "-";
+  $("folder").textContent = S.folder || "";
+}
+
+// ---------------------------------------------------------------- lamps page
+function lampsDirty() {
+  if (!editLamps) return false;
+  const a = JSON.stringify(editLamps.map((l) => [l.id, l.name, l.ip, l.enabled, l.delay_ms]));
+  const b = JSON.stringify(S.lamps.map((l) => [l.id, l.name, l.ip, l.enabled, l.delay_ms]));
+  return a !== b;
+}
+function renderLampsPage() {
+  if (!S) return;
+  if (!editLamps || (!lampsDirty() && JSON.stringify(editLamps.map((l) => l.id)) !== JSON.stringify(S.lamps.map((l) => l.id))))
+    editLamps = S.lamps.map((l) => Object.assign({}, l));
+  const lamps = editLamps;
+  $("lampsEmpty").hidden = lamps.length > 0; $("lampsList").hidden = lamps.length === 0;
+  const rows = $("lampRows");
+  const ae = document.activeElement;                  // don't rebuild while you are typing in a field
+  const focus = ae && rows.contains(ae) && ae.tagName === "INPUT";
+  const stat = S.lamp_status || {};
+  const sig = JSON.stringify([lamps, S.identify, stat]);
+  if (!focus && sig !== lampsSig) {
+    lampsSig = sig;
+    rows.innerHTML = "";
+    lamps.forEach((l, i) => {
+      const r = document.createElement("div");
+      const st = stat[l.id];
+      r.className = "lrow" + (S.identify === l.id ? " lit" : "") + (l.enabled ? "" : " off");
+      r.innerHTML = `<div class="pos ${st ? (st.ok ? "ok" : st.err ? "bad" : "") : ""}"
+        title="${st && st.err ? esc("Can't reach this lamp: " + st.err) : st && st.ok ? "connected" : "place in the row"}">${i + 1}</div>
+        <input type="text" value="${esc(l.name)}" data-k="name" aria-label="name">
+        <input type="text" value="${esc(l.ip)}" data-k="ip" placeholder="not found" aria-label="IP address">
+        <span class="ver">v${esc(l.version)}</span>
+        <input type="number" min="0" max="500" step="5" value="${l.delay_ms}" data-k="delay_ms" aria-label="delay in ms">
+        <button class="switch" aria-pressed="${l.enabled}" data-k="enabled" aria-label="on"></button>
+        <button class="mini" data-act="light">${S.identify === l.id ? "Lit" : "Light up"}</button>
+        <span class="arrows"><button class="mini" data-act="up" ${i === 0 ? "disabled" : ""} aria-label="move left">▲</button>
+          <button class="mini" data-act="down" ${i === lamps.length - 1 ? "disabled" : ""} aria-label="move right">▼</button></span>`;
+      r.querySelectorAll("input").forEach((inp) => inp.oninput = () => {
+        const k = inp.dataset.k; l[k] = k === "delay_ms" ? Math.max(0, Math.min(500, Number(inp.value) || 0)) : inp.value;
+        updateDirty(); });
+      r.querySelector("[data-k=enabled]").onclick = () => { l.enabled = !l.enabled; renderLampsPage(); };
+      r.querySelector("[data-act=light]").onclick = () => identify(l.id);
+      r.querySelector("[data-act=up]").onclick = () => { lamps.splice(i - 1, 0, lamps.splice(i, 1)[0]); renderLampsPage(); };
+      r.querySelector("[data-act=down]").onclick = () => { lamps.splice(i + 1, 0, lamps.splice(i, 1)[0]); renderLampsPage(); };
+      rows.appendChild(r);
+    });
+  }
+  const lit = S.lamps.find((l) => l.id === S.identify), litSt = lit && stat[lit.id];
+  $("litBanner").hidden = !S.identify;
+  $("litText").textContent = !lit ? "" : litSt && !litSt.ok && litSt.err
+    ? `Can't reach "${lit.name}" (${litSt.err}). Is it switched on, and is the IP address right?`
+    : `"${lit.name}" is bright white now, the others are dark.`;
+  updateDirty();
+  const showOn = S.show.running || S.show.starting;
+  ["calStart", "lampsTest"].forEach((id) => $(id).disabled = showOn || lamps.length === 0);
+  const acc = S.tuya && S.tuya.access_id;
+  $("tuyaSaved").textContent = acc ? "Your secret from last time is saved." : "";
+  $("tuyaSecret").placeholder = acc ? "leave empty to use the saved one" : "";
+  if (acc && !$("tuyaId").value) $("tuyaId").value = acc;
+  if (S.tuya && S.tuya.region && !$("tuyaRegion").dataset.set) { $("tuyaRegion").value = S.tuya.region; $("tuyaRegion").dataset.set = "1"; }
+}
+function updateDirty() {
+  const d = lampsDirty(); $("lampsSave").disabled = !d;
+  $("lampsDirty").textContent = d ? "Not saved yet" : "";
+}
+async function identify(id) {
+  if (S.show.running) { toast("Stop the show first."); return; }
+  const j = await act("/api/lamps/identify", { id });
+  if (j) poll();
+}
+$("litOff").onclick = async () => { await act("/api/lamps/release", {}); poll(); };
+$("lampsSave").onclick = async () => {
+  const j = await act("/api/lamps", { lamps: editLamps.map((l) => ({ id: l.id, name: l.name, ip: l.ip, enabled: l.enabled, delay_ms: l.delay_ms })) }, "Lamps saved");
+  if (j) { editLamps = null; await poll(); renderLampsPage(); }
+};
+$("lampsTest").onclick = () => startJob("test", {});
+$("tuyaGo").onclick = () => startJob("tuya", { access_id: $("tuyaId").value.trim(), access_secret: $("tuyaSecret").value.trim(), region: $("tuyaRegion").value });
+
+// ---- calibration: which lamp is where?
+let cal = null;
+$("calStart").onclick = async () => {
+  if (lampsDirty()) { toast("Save your changes first."); return; }
+  const lamps = S.lamps.filter((l) => l.ip && l.has_key);
+  if (!lamps.length) { toast("No lamp has an IP address and key yet. Get your lamps from Tuya first."); return; }
+  cal = { lamps, i: 0, places: new Array(lamps.length).fill(null) };
+  $("cal").hidden = false; $("calAsk").hidden = false; $("calDone").hidden = true;
+  calStep();
+};
+function calStep() {
+  const n = cal.lamps.length;
+  if (cal.i >= n) return calFinish();
+  $("calDots").innerHTML = cal.lamps.map((_, i) => `<i class="${i < cal.i ? "done" : i === cal.i ? "on" : ""}"></i>`).join("");
+  const names = placeNames(n), taken = new Set(cal.places.filter((p) => p != null));
+  $("calPos").style.gridTemplateColumns = `repeat(${Math.min(n, 4)}, 1fr)`;
+  $("calPos").innerHTML = names.map((nm, p) => `<button data-p="${p}" ${taken.has(p) ? "disabled" : ""}>${esc(nm)}</button>`).join("");
+  $("calPos").querySelectorAll("button").forEach((b) => b.onclick = () => { cal.places[cal.i] = Number(b.dataset.p); cal.i++; calStep(); });
+  $("calHint").textContent = `Lamp ${cal.i + 1} of ${n} is bright white now, the others are dark. Where does the white one stand?`;
+  act("/api/lamps/identify", { id: cal.lamps[cal.i].id }).then((j) => { if (!j) calClose(); });
+}
+function placeNames(n) {
+  if (n === 1) return ["Lamp"]; if (n === 2) return ["Left", "Right"]; if (n === 3) return ["Left", "Middle", "Right"];
+  return Array.from({ length: n }, (_, i) => `Lamp ${i + 1}` + (i === 0 ? " (left)" : i === n - 1 ? " (right)" : ""));
+}
+$("calNone").onclick = () => { cal.places[cal.i] = null; cal.i++; calStep(); };
+function calFinish() {
+  act("/api/lamps/identify", { id: null });
+  const n = cal.lamps.length, names = placeNames(n), placed = [];
+  for (let p = 0; p < n; p++) { const k = cal.places.indexOf(p); if (k >= 0) placed.push([cal.lamps[k], p]); }
+  const unseen = cal.lamps.filter((_, k) => cal.places[k] == null);
+  cal.placed = placed;
+  $("calList").innerHTML = placed.map(([l, p]) => `<li><b>${esc(names[p])}</b>: ${esc(l.name)}</li>`).join("") +
+    (unseen.length ? `<li class="muted">not seen: ${unseen.map((l) => esc(l.name)).join(", ")} (these go to the end of the list;
+      check that they are switched on)</li>` : "");
+  $("calRenameHint").textContent = `the names become ${placed.map(([, p]) => names[p]).join(", ")}`;
+  $("calSave").disabled = !placed.length;
+  $("calAsk").hidden = true; $("calDone").hidden = false;
+}
+$("calSave").onclick = async () => {
+  const j = await act("/api/lamps/positions", { places: cal.placed.map(([l, p]) => [l.id, p]), of: cal.lamps.length,
+    rename: $("calRename").checked }, "Saved: the lamps are in their place");
+  if (j) { calClose(); editLamps = null; await poll(); renderLampsPage(); }
+};
+function calClose() { $("cal").hidden = true; act("/api/lamps/release", {}); cal = null; }
+$("calCancel").onclick = calClose; $("calCancel2").onclick = calClose;
+
+// ---------------------------------------------------------------- jobs (check, test, tuya, analyze)
+async function startJob(kind, body) {
+  const j = await act(`/api/job/${kind}`, body);
+  if (j) { delete jobSig[kind]; poll(); }
+}
+function renderJobs() {
+  for (const job of Object.values(S.jobs || {})) {
+    const sig = JSON.stringify([job.state, job.lines.length, job.progress, job.seconds]);
+    if (jobSig[job.kind] === sig) continue;
+    jobSig[job.kind] = sig;
+    renderJob(job);
+  }
+}
+function renderJob(job) {
+  const running = job.state === "running";
+  if (job.kind === "test") {
+    $("testBox").hidden = false; $("testProg").hidden = !running;
+    $("testLog").textContent = job.lines.join("\n"); $("testLog").scrollTop = 1e9;
+    $("testTable").innerHTML = job.result ? testTable(job.result) : (job.error ? `<div class="err">${esc(job.error)}</div>` : "");
+  } else if (job.kind === "tuya") {
+    $("tuyaBox").hidden = false; $("tuyaProg").hidden = !running;
+    $("tuyaLog").textContent = job.lines.join("\n"); $("tuyaLog").scrollTop = 1e9;
+    $("tuyaErr").hidden = !job.error; $("tuyaErr").textContent = job.error || "";
+    $("tuyaGo").disabled = running;
+    if (job.state === "done") { editLamps = null; $("tuyaSecret").value = ""; }
+  } else if (job.kind === "check") {
+    $("checkProg").hidden = !running; $("checkGo").disabled = running;
+    $("checkOut").innerHTML = job.result ? checkHtml(job.result) : running ? `<div class="joblog">${esc(job.lines.join("\n"))}</div>` :
+      (job.error ? `<div class="err">${esc(job.error)}</div>` : "");
+    if (job.result) $("checkWhen").textContent = `Checked in ${job.seconds} s`;
+  } else if (job.kind === "analyze") {
+    $("anaJob").hidden = !running && !job.error; $("anaTitle").textContent = job.title;
+    const p = job.progress; $("anaProg").classList.toggle("indet", p == null);
+    $("anaProg").firstChild.style.width = p == null ? "" : `${Math.round(p * 100)}%`;
+    $("anaPct").textContent = p == null ? "" : `${Math.round(p * 100)}%`;
+    $("anaCancel").hidden = !running;
+    $("anaErr").hidden = !job.error; $("anaErr").textContent = job.error || "";
+    if (job.state === "done" && job.result) { showResult(job.result); loadRecordings(); }
+  }
+}
+$("anaCancel").onclick = () => act("/api/job/cancel", {});
+function testTable(res) {
+  const rows = Object.entries(res).map(([name, r]) => `<tr><td>${esc(name)}</td><td>${r.ok ? '<span class="icon i-ok">✓</span>' : `<span class="icon i-bad">!</span> ${esc(r.err)}`}</td>
+    <td class="num">${r.rtt != null ? r.rtt + " ms" : "-"}</td><td class="num">${r.rate != null ? r.rate + " /s" : "-"}</td>
+    <td class="num">${r.delay_tip ? "delay " + r.delay_tip + " ms" : ""}</td></tr>`).join("");
+  return `<table style="margin-top:12px"><thead><tr><th>Lamp</th><th>Colours</th><th>Response</th><th>Speed</th><th>Tip</th></tr></thead><tbody>${rows}</tbody></table>`;
+}
+function checkHtml(r) {
+  const groups = [];
+  for (const it of r.items) { let g = groups.find((x) => x.name === it.group); if (!g) groups.push(g = { name: it.group, items: [] }); g.items.push(it); }
+  const icon = { ok: "✓", warn: "!", bad: "✕", info: "i" };
+  return groups.map((g) => `<div class="cgroup"><h3>${esc(g.name)}</h3>` + g.items.map((it) =>
+    `<div class="citem"><span class="icon i-${it.status}">${icon[it.status]}</span><b>${esc(it.label)}</b><span class="${it.status === "info" ? "muted" : ""}">${esc(it.detail)}</span></div>`).join("") + "</div>").join("") +
+    `<div class="verdict ${r.problems ? "badv" : "good"}">${r.problems ? `${r.problems} problem(s): fix the red lines and run the check again.` : "Everything looks ready for a set." + (r.warnings ? ` (${r.warnings} warning(s))` : "")}</div>`;
+}
+$("checkGo").onclick = () => startJob("check", {});
+
+// ---------------------------------------------------------------- analyze
+let lastResult = null;
+function showResult(r) {
+  lastResult = r; const s = r.summary || {};
+  $("anaResult").hidden = false; $("anaResTitle").textContent = r.name;
+  const parts = Object.entries(s.time_per_part || {}).sort((a, b) => b[1] - a[1]).slice(0, 2).map(([k, v]) => `${k} ${Math.round(v)}%`).join(", ");
+  const tp = s.tempo || {};
+  const tempoSub = tp.min != null && tp.max != null && Math.abs(tp.max - tp.min) >= 0.5 ? `BPM (${tp.min.toFixed(0)}–${tp.max.toFixed(0)})` : "BPM";
+  const tiles = [["Length", mmss(s.duration || 0), ""], ["Tempo", tp.median ? tp.median.toFixed(1) : "--", tempoSub],
+    ["Drops", s.drops != null ? s.drops : "--", ""], ["Buildups", s.buildups != null ? s.buildups : "--", ""],
+    ["Breakdowns", s.breakdowns != null ? s.breakdowns : "--", ""], ["Mostly", "", parts]];
+  $("anaTiles").innerHTML = tiles.map(([l, v, sub]) => `<div class="tile"><div class="l">${l}</div><div class="v">${esc(v)}</div><div class="s">${esc(sub)}</div></div>`).join("");
+  const dt = (s.drop_times || []).map(mmss).join(", ");
+  let txt = dt ? `Drops at ${dt}.` : "No drops found.";
+  if (r.marks_score) { const m = r.marks_score; txt += ` Your marks: ${m.found} of ${m.real} real drops found` + (m.missed.length ? `, missed ${m.missed.map(mmss).join(", ")}` : "") + (m.false.length ? `, ${m.false.length} false` : "") + "."; }
+  $("anaDrops").textContent = txt;
+}
+$("openReport").onclick = () => lastResult && act("/api/open", { what: "report", path: lastResult.report }, "Opening the report…");
+$("chooseFile").onclick = async () => {
+  const j = await act("/api/choose-file", {});
+  if (!j) return;
+  if (!j.supported) { $("pathRow").hidden = false; $("pathIn").focus(); toast("Paste the path of the recording below."); return; }
+  if (j.path) startJob("analyze", { path: j.path });
+};
+$("pathGo").onclick = () => { const p = $("pathIn").value.trim(); if (p) startJob("analyze", { path: p }); };
+$("pathIn").onkeydown = (e) => { if (e.key === "Enter") $("pathGo").click(); };
+$("openRecFolder").onclick = () => act("/api/open", { what: "recordings" });
+$("openFolder").onclick = () => act("/api/open", { what: "folder" });
+async function loadRecordings() {
+  const j = await act("/api/recordings");
+  if (!j) return;
+  const recs = j.recordings || [];
+  $("recEmpty").hidden = recs.length > 0; $("recTable").hidden = recs.length === 0;
+  $("recRows").innerHTML = recs.map((r, i) => `<tr><td><b>${esc(r.name)}</b><div class="hint" style="margin:0">${esc(r.folder)}</div></td>
+    <td class="num">${dateStr(r.modified)}</td><td class="num">${r.seconds != null ? mmss(r.seconds) : "-"}</td>
+    <td class="num">${sizeStr(r.bytes)}</td><td style="text-align:right;white-space:nowrap">
+    ${r.report ? `<button class="mini" data-rep="${i}">Report</button> ` : ""}<button class="mini primary" data-ana="${i}">Analyze</button></td></tr>`).join("");
+  $("recRows").querySelectorAll("[data-ana]").forEach((b) => b.onclick = () => startJob("analyze", { path: recs[Number(b.dataset.ana)].path }));
+  $("recRows").querySelectorAll("[data-rep]").forEach((b) => b.onclick = () => act("/api/open", { what: "report", path: recs[Number(b.dataset.rep)].report }, "Opening the report…"));
+}
+
+// ---------------------------------------------------------------- settings
+async function loadInputs() {
+  const j = await act("/api/inputs");
+  const box = $("inputs");
+  if (!j) return;
+  const cur = (S && S.settings.input) || "";
+  const curLoop = S ? S.settings.input_loopback : null;
+  const opts = [{ v: "", t: "What you hear on this PC", s: j.speaker ? `the sound of ${j.speaker} (recommended)` : "the sound of your speakers (recommended)" }]
+    .concat((j.inputs || []).map((d) => ({ v: d.name, loop: d.kind === "loopback", t: d.name, s: d.kind === "loopback" ? "what this output plays" : "microphone / line in" })));
+  const isCur = (o) => o.v === cur && (!cur || curLoop == null || o.loop == null || o.loop === curLoop);
+  if (cur && !opts.some(isCur)) opts.push({ v: cur, loop: curLoop, t: cur, s: "saved, but not found now" });
+  let picked = false;
+  box.innerHTML = opts.map((o, i) => { const on = !picked && isCur(o); picked = picked || on;
+    return `<label class="opt"><input type="radio" name="inp" value="${i}" ${on ? "checked" : ""}>
+    <span>${esc(o.t)}<small>${esc(o.s)}</small></span></label>`; }).join("") + (j.error ? `<div class="err">${esc(j.error)}</div>` : "");
+  box.querySelectorAll("input").forEach((r) => r.onchange = () => { const o = opts[Number(r.value)];
+    saveSetting({ input: o.v || null, input_loopback: o.v ? (o.loop == null ? null : o.loop) : null }); });
+}
+$("inputsRefresh").onclick = loadInputs;
+function renderSettings() {
+  const st = S.settings;
+  setPressed($("dp"), st.dp || "colour");
+  setPressed($("gamma"), (st.gamma || 1) >= 1.5 ? "2" : "1");
+  $("setSafe").setAttribute("aria-pressed", String(!!st.safe));
+  $("setRecord").setAttribute("aria-pressed", String(!!st.record));
+  if (!$("optSafe").dataset.init) { $("optSafe").checked = !!st.safe; $("optRecord").checked = !!st.record; $("optSafe").dataset.init = "1"; }
+}
+
+// ---------------------------------------------------------------- polling
+let qrLoaded = false;
+async function poll() {
+  try { S = await api("/api/app"); }
+  catch (e) { $("navStatus").className = "status"; $("navStatus").querySelector("span").textContent = "No connection"; return; }
+  renderShow(); renderSettings(); renderJobs();
+  if (!$("page-lamps").hidden) renderLampsPage();
+  if (!qrLoaded && S.phone) { qrLoaded = true; const img = $("qr"); img.onload = () => img.hidden = false; img.onerror = () => img.hidden = true;
+    img.src = `/api/qr.svg?k=${encodeURIComponent(token)}`; }
+}
+$("quit").onclick = async () => {
+  if (!confirm("Quit LSC DJ Sync? The show stops and the lamps go to calm light.")) return;
+  await act("/api/quit", {});
+  $("shell").hidden = true; $("bye").hidden = false; if (es) es.close();
+  clearInterval(poll._t);
+};
+
+function showGate() { $("shell").hidden = true; $("gate").hidden = false; }
+function start() {
+  localStorage.setItem("lscdj_token", token);
+  $("gate").hidden = true; $("shell").hidden = false;
+  buildStatic(); connectStream();
+  poll().then(() => showPage((location.hash || "#show").slice(1)));
+  poll._t = setInterval(poll, 1000);
+}
+$("gateBtn").onclick = () => { token = $("gateIn").value.trim(); if (token) start(); };
+$("gateIn").onkeydown = (e) => { if (e.key === "Enter") $("gateBtn").click(); };
+if (token) start(); else showGate();
+</script>
+</body>
+</html>

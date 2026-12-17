@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """LSC DJ Sync: make LSC Smart Connect (Tuya) wifi bulbs move with your DJ set, live.
 
+  python lsc_dj.py                    -> open the app (a window with buttons for everything; = start.bat)
   python lsc_dj.py setup              -> make lamps.json from tinytuya's devices.json
   python lsc_dj.py test               -> test the lamps (colours, response time)
   python lsc_dj.py check              -> check whether everything is ready for a set

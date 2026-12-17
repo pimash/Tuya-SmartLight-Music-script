@@ -13,6 +13,20 @@ from .util import clip
 DP_MODES = ("colour", "control", "music")
 
 
+def halt_all(bulbs, timeout=2.5):
+    """Stop the lamps' threads and wait (at most `timeout` s in total) until their connections are closed.
+
+    Many Tuya lamps accept only one connection at a time, so whatever uses the lamps next (a show, a
+    test, "light up") should not start while the previous connections are still open.
+    """
+    for b in bulbs:
+        b.halt()
+    end = time.monotonic() + timeout
+    for b in bulbs:
+        if b.is_alive():
+            b.join(max(0.0, end - time.monotonic()))
+
+
 def hsv_close(a, b):
     if a is None or b is None:
         return False
@@ -41,6 +55,7 @@ class Bulb(threading.Thread):
         self.delay = max(0.0, float(cfg.get("delay_ms", 0) or 0) / 1000.0)
         self.lock = threading.Lock()
         self.event = threading.Event()
+        self.halted = threading.Event()   # set by halt(): stop this lamp without stopping the program
         self.q = deque()
         self.tick_at = 0.0
         self.sent = None
@@ -63,6 +78,11 @@ class Bulb(threading.Thread):
             if len(self.q) > 400:
                 self.q.popleft()
             self.tick_at = (now + self.delay + tick_eta) if tick_eta is not None else 0.0
+        self.event.set()
+
+    def halt(self):
+        """Stop this lamp's thread (the app stops a show while the program keeps running)."""
+        self.halted.set()
         self.event.set()
 
     def set_mode(self, dp_mode):
@@ -167,7 +187,7 @@ class Bulb(threading.Thread):
 
     def run(self):
         pend = None                      # (hsv, urgent): newest colour that still has to be sent
-        while runtime.running():
+        while runtime.running() and not self.halted.is_set():
             now = time.monotonic()
             with self.lock:
                 while self.q and self.q[0][0] <= now:
@@ -228,3 +248,5 @@ class Bulb(threading.Thread):
                 if self.fails >= 3:
                     self._drop_conn()
                     self.sent = None
+        if self.halted.is_set() and self.dev is not None:
+            self._drop_conn()

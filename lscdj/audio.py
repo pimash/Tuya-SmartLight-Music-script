@@ -8,6 +8,7 @@ import shutil
 import struct
 import subprocess
 import sys
+import threading
 import time
 import wave
 
@@ -178,20 +179,44 @@ def file_blocks(af, block):
 # --------------------------------------------------------------------------
 # Live
 # --------------------------------------------------------------------------
+def find_input(sc, name, loopback=None):
+    """The audio input whose name contains `name`; with `loopback` True/False only that kind (if there is one).
+
+    On Windows a loopback input has the name of its output, and a USB controller can have an output and a
+    microphone with the same name, so the app also remembers which kind was chosen.
+    """
+    devs = [m for m in sc.all_microphones(include_loopback=True) if name.lower() in m.name.lower()]
+    if loopback is not None:
+        same = [m for m in devs if bool(getattr(m, "isloopback", False)) == bool(loopback)]
+        devs = same or devs
+    exact = [m for m in devs if m.name.lower() == name.lower()]
+    return (exact or devs or [None])[0]
+
+
 class AudioSource:
     """Delivers mono float32 blocks. Default: loopback of your speaker output."""
 
-    def __init__(self, sr=44100, block=512, input_name=None, mic=False, wav_path=None, rec_path=None):
+    def __init__(self, sr=44100, block=512, input_name=None, mic=False, wav_path=None, rec_path=None,
+                 input_loopback=None):
         self.sr, self.block = sr, block
         self.input_name, self.mic, self.wav_path = input_name, mic, wav_path
+        self.input_loopback = input_loopback
         self.rec_path, self._rec = rec_path, None
         self._file = None
+        self._halt = threading.Event()
         if wav_path:
             try:
                 self._file = open_audio_file(wav_path)
             except AudioFileError as e:
                 sys.exit(f"Cannot read {wav_path}: {e}")
             self.sr = self._file.sr
+
+    def halt(self):
+        """Stop delivering audio (the app stops a show while the program keeps running)."""
+        self._halt.set()
+
+    def _alive(self):
+        return runtime.running() and not self._halt.is_set()
 
     def blocks(self):
         src = self._file_blocks() if self._file is not None else self._live_blocks()
@@ -228,7 +253,7 @@ class AudioSource:
         nxt = time.monotonic()
         try:
             for b in file_blocks(self._file, self.block):
-                if not runtime.running():
+                if not self._alive():
                     return
                 yield b
                 nxt += dt
@@ -239,10 +264,11 @@ class AudioSource:
     def _pick_device(self):
         import soundcard as sc
         if self.input_name:
-            for m in sc.all_microphones(include_loopback=True):
-                if self.input_name.lower() in m.name.lower():
-                    return m
-            sys.exit(f"No audio device found matching '{self.input_name}'. See: python lsc_dj.py audio")
+            m = find_input(sc, self.input_name, self.input_loopback)
+            if m is not None:
+                return m
+            sys.exit(f"No audio device found matching '{self.input_name}'. Choose another one on the Settings "
+                     "page of the app (or see: python lsc_dj.py audio).")
         if self.mic:
             return sc.default_microphone()
         spk = sc.default_speaker()
@@ -267,15 +293,14 @@ class AudioSource:
         rates = ((self.sr, None), (48000, None), (44100, 2), (48000, 2), (96000, None))
         cm, rec, sr, err = self._open(dev, rates)
         if cm is None:
-            print(f"\nCannot open '{dev.name}' ({err}).")
-            print("Is the sound card already in use by another program (e.g. rekordbox via ASIO)?\n"
-                  "Turn on 'PC MASTER OUT' in rekordbox and listen to that output, or use --mic.")
-            sys.exit(1)
+            sys.exit(f"Cannot open '{dev.name}' ({err}). Is the sound card in use by another program "
+                     "(e.g. rekordbox via ASIO)? Turn on 'PC MASTER OUT' in rekordbox and listen to that "
+                     "output, or choose another input (Settings page; command line: --input or --mic).")
         self.sr = sr
         if sr != 44100:
             print(f"   (sound card runs at {sr} Hz)")
         log(f"audio opened: {dev.name} @ {sr} Hz")
-        while runtime.running():
+        while self._alive():
             try:
                 d = rec.record(numframes=self.block)
                 if d.ndim > 1:
@@ -290,7 +315,7 @@ class AudioSource:
                 except Exception:
                     pass
                 cm = None
-                while runtime.running() and cm is None:
+                while self._alive() and cm is None:
                     yield np.zeros(self.block, np.float32)        # the light carries on calmly
                     time.sleep(1.0)
                     try:
@@ -317,3 +342,16 @@ def list_audio():
     for m in sc.all_microphones(include_loopback=True):
         tag = "[loopback]" if getattr(m, "isloopback", False) else "[microphone]"
         print("   ", tag, m.name)
+
+
+def list_inputs():
+    """Audio inputs for the app: (default speaker name, [{"name", "kind": "loopback" | "microphone"}])."""
+    import soundcard as sc
+    try:
+        speaker = sc.default_speaker().name
+    except Exception:
+        speaker = ""
+    out = []
+    for m in sc.all_microphones(include_loopback=True):
+        out.append({"name": m.name, "kind": "loopback" if getattr(m, "isloopback", False) else "microphone"})
+    return speaker, out
