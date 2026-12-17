@@ -1,0 +1,3 @@
+tinytuya>=1.13
+numpy
+soundcard>=0.4.3
