@@ -1,4 +1,4 @@
-# LSC DJ Sync 5.3.0
+# LSC DJ Sync 1.0.0
 
 Laat je LSC Smart Connect lampen live meebewegen met je DJ-set. Alles gaat automatisch op basis van het geluid; er zijn geen knoppen. De lampen worden **lokaal via wifi** aangestuurd, zonder cloud.
 
@@ -78,7 +78,7 @@ python lsc_dj.py test
 ```
 Daarna stel je één keer de timing af, zie hieronder.
 
-## Nieuw in 5.3.0: de kamer beweegt mee
+## Nieuw in 1.0.0: de kamer beweegt mee
 
 Kijk je recht in een lamp, dan zie je alleen helderheid. Op de muren en het plafond zie je pas beweging als de drie lampen **onderling verschillen**. Daarom is er een ruimte-laag bijgekomen die de hele tijd onder de beat-reactie meeloopt:
 
