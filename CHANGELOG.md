@@ -1,5 +1,41 @@
 # Changelog
 
+## 2.1.0 (2026-12-17)
+
+**New**
+- **The app**: double-click `start.bat` and a window opens with buttons for everything, so no more commands
+  to type. Five pages: **Show** (start and stop, the lamps live, timing, style, colours, brightness, what
+  happened, QR code for your phone), **Lamps**, **Analyze**, **Check** and **Settings** (sound input, control
+  mode, brightness curve, safe mode, record every set). It runs on this PC only: the window is a local web
+  page that opens in Microsoft Edge or Chrome as an app window. The phone dashboard is still there.
+- **Which lamp is which?** Every lamp has a *Light up* button: that lamp turns bright white and the others go
+  dark. *Which lamp is where?* walks past the lamps one by one, asks where the white one stands (left, middle,
+  right), then puts them in the right order and can name them Left, Middle and Right.
+- **Get your lamps from Tuya inside the app**: fill in the Access ID and Secret of your Tuya cloud project and
+  the program fetches the keys, finds the IP addresses on your network and writes the lamp list. No more
+  tinytuya wizard. Errors from Tuya come with what to do (wrong secret, data center, expired trial).
+- Lamps page: rename lamps, change IP addresses and delays, switch lamps off, change the order, and test them
+  (colours, response time, speed) with the results in a table.
+- `install.bat` installs the Python packages.
+- 20 new tests for the app (100 in total).
+
+**Changed**
+- The README is rewritten as one story: what it is, what you need, how it works, and step by step from
+  installing to your first set, with pictures.
+- The steps for the Tuya developer website are checked against the website of December 2026 (it is now
+  *platform.tuya.com*; *Devices > Link Tuya App Account*; the lamps must be in the Smart Life app, an LSC
+  Smart Connect account can't be linked).
+- `start.bat` opens the app instead of starting the show in the terminal. `python lsc_dj.py run` still
+  works as before, and so do all other commands.
+- Lamps stop and close their connection when a show, test or "light up" ends, so the next one can connect
+  right away (most Tuya lamps take only one connection at a time).
+- Clearer messages when the sound card can't be opened. The sound input you pick in the app is remembered
+  together with its kind (output or microphone), because a USB controller can have both with the same name.
+- A phone that opens the main link gets the phone dashboard.
+- The lamps on screen (app, dashboard, report) glow in their own colour instead of with a grey centre.
+
+The light show itself is unchanged (still frame by frame the same as 1.0.0).
+
 ## 2.0.0 (2026-12-17)
 
 A big update around the light show, which itself is unchanged: for the same music, 2.0 sends exactly the

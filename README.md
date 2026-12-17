@@ -1,62 +1,298 @@
-# LSC DJ Sync 2.0
+# LSC DJ Sync
 
-Make your LSC Smart Connect (Tuya) wifi bulbs move with your DJ set, live. Everything runs automatically
-from the sound: there are no buttons to press during a set. The lamps are controlled **locally over wifi**,
-without the cloud.
+**Turn a few cheap LSC Smart Connect wifi bulbs into a light show that follows your DJ set.**
 
-**New in 2.0** (details in [CHANGELOG.md](CHANGELOG.md)):
+LSC DJ Sync listens to the music your PC plays. It hears the beat, the buildups and the drops, and moves your
+lamps along, all by itself: there is nothing to press while you mix. Bright on every kick, one colour that
+gets brighter during a buildup, a blackout just before the drop, and then everything at once. The lamps are
+controlled directly over your wifi, so the light lands on the beat, and nothing goes through the cloud
+during a show.
 
-- **Dashboard on your phone**: see the lamps live, tune the timing, pick a colour theme, cap the brightness,
-  or switch to calm "normal light" between sets. Scan the QR code in the terminal.
-- **Analyze a recording of your set** (`analyze`): in seconds you get a report with the tempo, keys, every
-  buildup and drop, and a preview where you play the recording and watch the lamps move along. Check the
-  beats by ear (a tick on every beat it found) and mark drops it missed or got wrong.
-- **`check`**: one command that tests Python, the packages, every lamp (reachable? key OK? how fast?), the
-  audio and the dashboard port before a set.
-- **Timing fix**: version 1.0.0 shifted the light 25 ms earlier after every session. Fixed.
-- **`--safe` really works now**: at most 3 flashes per second (in 1.0.0 it did nothing).
-- **Tighter beats on Windows** (1 ms timer while the show runs), colour themes, maximum brightness.
-- **Everything in English**: code, commands, messages, dashboard and report.
-- **The light show itself is unchanged**: for the same music, 2.0 sends exactly the same colours as 1.0.0
-  (checked frame by frame, see *For developers*). Your settings and lamp list are taken over automatically.
+![The app during a drop: three lamps in different colours, the tempo, the key and the timing](docs/images/app-show.png)
 
-## What it does
+*The app while a set is playing. The three circles are your lamps, live.*
 
-| In the music | Light |
+## Contents
+
+1. [What it does during a set](#what-it-does-during-a-set)
+2. [What you need](#what-you-need)
+3. [How it works](#how-it-works)
+4. [Getting started](#getting-started): install, the keys of your lamps, the order, the check, the timing,
+   your first set
+5. [On your phone](#on-your-phone)
+6. [Analyze a recording of your set](#analyze-a-recording-of-your-set), and check the beats and drops yourself
+7. [The light show in detail](#the-light-show-in-detail)
+8. [Problems and tips](#problems-and-tips)
+9. [Updating](#updating)
+10. [Command line](#command-line) (for advanced users), [rekordbox link](#rekordbox-link-optional-experimental),
+    [for developers](#for-developers)
+
+## What it does during a set
+
+Imagine three lamps in a row behind your decks. This is what they do while you play:
+
+| In the music | The lamps |
 |---|---|
-| **Quiet part** (vocals, pads, intro, breakdown, no kick) | no beat light; a soft wave of light across the lamps, in one colour |
-| **Groove** (kick running) | bright *on* every kick, then quickly back to dimmed (not off). Follows how loud the music is. When the kick stops, so does the beat light |
-| **Bass turned out, beat keeps going** | the middle lamp breathes softly, the outer lamps tick along on the beat |
-| **Buildup** | one colour that gets brighter and whiter; in the last bar a countdown 3-2-1-dark |
-| Silence right before the drop | blackout |
-| **Drop** | impact: all lamps fully on, 2 bars all together on the kick, then big patterns. The colour moves to a new one in 5 s. Only the drop goes to 100% |
-| Kick returns after a breakdown | softly brighter in its own colour |
-| Low-pass filter on the mixer | "tunnel": the light pulls back to the middle lamp |
+| **Intro, breakdown, vocals** (no kick) | a slow, soft wave of light across the lamps, in one colour |
+| **Groove** (the kick is running) | bright *on* every kick, then quickly back to dimmed. The busier the music, the more movement |
+| **Buildup** | one colour that gets brighter and whiter, faster and faster; in the last bar a countdown 3-2-1 |
+| **Just before the drop** | dark |
+| **Drop** | everything at full power on the kick, then big patterns, and a new colour |
+| **You turn the bass out or close the filter** | the light follows: the middle lamp breathes, or the light pulls back to the middle |
 
-**No strobe.** The light reacts to the kick and the drop, it doesn't flash for no reason.
+There is **no strobe**, and the colour never jumps: it only changes at a new part of the music, and glides
+there in 5 to 8 seconds. Only the brightness reacts fast, on the beat. The groove never goes to 100%, so the
+drop always feels bigger. There is a *safe mode* that allows at most 3 flashes per second.
 
-**On the beat, not in between.** Brightness jumps *on* the beat and falls back to dimmed. Nothing jerky
-happens between the beats (no flashes on hi-hats, no colour changes per bar). With `--style calm` it becomes
-a flowing wave instead: bright on the beat, soft in between.
+With three lamps the **middle one does the bass** and the outer two the mid and high sounds. Two, four or
+more lamps work too. All the details are in [The light show in detail](#the-light-show-in-detail).
+
+## What you need
+
+- A **Windows 10 or 11 PC** that plays the music: rekordbox with a controller, Serato, Spotify, YouTube,
+  anything.
+- **LSC Smart Connect** colour bulbs (Action) or other **Tuya** wifi bulbs. Three in a row works best.
+- The **Smart Life** app on your phone (free). Your lamps have to move from the LSC app to Smart Life, see
+  [step 2](#2-put-your-lamps-in-the-smart-life-app).
+- A free **Tuya developer account**, once, to get the secret key of every lamp (about 15 minutes, see
+  [step 3](#3-get-the-keys-of-your-lamps)).
+- **Python 3.8 or newer** ([python.org](https://www.python.org/downloads/)).
+- The PC and the lamps on the **same network** (the lamps use 2.4 GHz wifi; the PC may use a cable).
+
+## How it works
+
+![Your music goes into LSC DJ Sync on your PC, which sends the light over your wifi to the lamps. The Tuya cloud is only used once, for the keys. Your phone can watch and change the show.](docs/images/how-it-works.png)
+
+The program listens to what your PC plays (the same sound that goes to your speakers, not a microphone),
+finds the beat and the structure of the music, and decides the colour and brightness of every lamp about 20
+times a second. It sends each lamp its colour **a little ahead of the beat** (you set how much once, in
+[step 6](#6-tune-the-timing-once)), because a wifi bulb needs a moment to react.
+
+LSC lamps are Tuya lamps. A Tuya lamp only obeys commands that are locked with its own secret key (the
+*local key*). Only the Tuya cloud knows that key, so the program fetches it **once**, with your own free
+developer account. After that, the cloud is never used again: the show runs on your PC and your wifi only.
+
+## Getting started
+
+### 1. Install the program
+
+1. Download the program: on GitHub click **Code → Download ZIP**, and unzip it, for example to your Desktop.
+2. Install **Python** from [python.org](https://www.python.org/downloads/). In the first screen of the
+   installer, tick **Add python.exe to PATH**.
+3. Double-click **`install.bat`** in the program folder. It installs the packages the program needs (numpy,
+   tinytuya, soundcard and qrcode). This takes a minute.
+4. Double-click **`start.bat`**. A window with the app opens.
+
+A black window opens too: that is the program itself. **Keep it open** while you use LSC DJ Sync. Closing
+it, or *Quit LSC DJ Sync* in the app, stops everything. The app is a page that runs on your own PC; it opens
+in a Microsoft Edge window. Lost the window? The black window shows the link to open it again.
+
+Everything is done with buttons in the app from here on. There are five pages: **Show**, **Lamps**,
+**Analyze**, **Check** and **Settings**.
+
+### 2. Put your lamps in the Smart Life app
+
+The keys of your lamps can only be fetched from an account of the **Smart Life** (or Tuya Smart) app. An
+account of the **LSC Smart Connect** app can't be linked to the Tuya developer website. The lamps work just
+as well in Smart Life:
+
+1. Install **Smart Life** and make an account. Choose your own country: it decides the data center of your
+   account (Netherlands and Belgium: *Central Europe*), which you need in step 3.
+2. In the **LSC Smart Connect** app, remove the lamps.
+3. In **Smart Life**, add them: **+** → **Add Device**, and follow the app (usually: switch the lamp off and
+   on three times, until it blinks quickly).
+4. Give every lamp a name you recognise, and check that you can switch it on and off in Smart Life.
+
+> **Keep them in Smart Life.** A lamp gets a new secret key every time it is removed and added again. If
+> that happens, click *Get my lamps* again in the app (step 3.6); your names and order are kept.
+
+### 3. Get the keys of your lamps
+
+This is done once, on the Tuya developer website. It is free (the API you need is a free trial, see the
+problems below).
+
+1. **Make an account** on [platform.tuya.com](https://platform.tuya.com) (*iot.tuya.com* goes to the same
+   place). If it asks for an *Account Type*, choose to skip this step.
+2. **Make a cloud project**: in the menu on the left click **Cloud → Development → Create Cloud Project**.
+   - *Project Name*: anything, for example *LSC DJ Sync*.
+   - *Industry* and *Development Method*: **Smart Home**.
+   - *Data Center*: the data center of your Smart Life account. For the Netherlands and Belgium that is
+     **Central Europe Data Center** (other countries: see [Tuya's list](https://github.com/tuya/tuya-home-assistant/blob/main/docs/regions_dataCenters.md)).
+3. **Choose the API services.** After *Create*, a wizard asks which API services the project needs. Add
+   **Smart Home Basic Service** and **Device Status Notification** if they are offered, and confirm. Then open
+   the tab **Service API** of your project and check that **IoT Core** and **Authorization Token Management**
+   are listed. If not: **Go to Authorize**, pick them and subscribe. Turn off pop-up blockers for this page,
+   otherwise subscribing fails without a message.
+4. **Link your Smart Life account**: in your project open the tab **Devices → Link Tuya App Account → Add
+   App Account**. Choose **Automatic** and **Read Only Status** (the program can still control the lamps)
+   and click OK. A QR code appears. In Smart Life on your phone, go to **Me** (bottom right), tap the **scan
+   icon** at the top right, scan the code and confirm. Your lamps now appear in the device list of the
+   project.
+5. **Copy the two codes**: in the tab **Overview** of your project you find the **Access ID** (also called
+   Client ID) and the **Access Secret** (Client Secret).
+6. **In the app**: open the **Lamps** page, paste both codes under *Get your lamps from Tuya*, choose the
+   same data center as your project, and click **Get my lamps**. Switch the lamps on first. In about 30
+   seconds the program fetches the keys, searches your network for the IP address of every lamp, and makes
+   your lamp list.
+
+**When something goes wrong**, the app tells you what to do. The usual problems:
+
+| You see | What to do |
+|---|---|
+| *The Access ID or Access Secret is not right* | Copy both again from the **Overview** tab (no spaces), and pick the data center of your project in the app. |
+| *Your Tuya project has no devices* | Do step 4 (link Smart Life). Linked already? Then the data center of the project is not the one of your Smart Life account: add the right data center to the project and choose it in the app. |
+| *The project has no permission* | Tab **Service API** → **Go to Authorize** → add **IoT Core** and **Authorization Token Management** (pop-up blockers off). |
+| *The free IoT Core trial has expired* | The trial lasts a month. **Cloud → Cloud Services** (or **Project Management**) → **IoT Core** → **Extend Trial Period**. Approval takes from minutes to a day or two. You only need it when you fetch keys again; the show itself never uses the cloud. |
+| *No IP address found for …* | That lamp is not switched on (wall switch?), or on another network (guest wifi). Type its IP address on the Lamps page; your router shows it. Tip: give the lamps a fixed IP address in your router. |
+| The QR code doesn't scan | Turn off dark-mode extensions in your browser (like Dark Reader) and reload the page. |
+| Your lamps are in the LSC Smart Connect app | That account can't be linked: do step 2. |
+
+The program saves the codes in `tinytuya.json` and the keys in `devices.json` and `lamps.json`, in the
+program folder. **Keep these files to yourself**: with them anyone on your network can control your lamps.
+
+### 4. Put the lamps in the right order
+
+![The Lamps page: three lamps named Left, Middle and Right; the middle one is lit](docs/images/app-lamps.png)
+
+The program needs to know where every lamp stands, from left to right. On the **Lamps** page:
+
+- **Light up** makes one lamp bright white and the others dark, so you see which one it is.
+- **Which lamp is where? (calibrate)** does it for you: the lamps light up one by one, and you click where
+  the white one stands. At the end the lamps are put in the right order, and can be named *Left*, *Middle*
+  and *Right*.
+
+![The calibration: "Which lamp is lit now?" with the buttons Left, Middle and Right](docs/images/app-calibrate.png)
+
+On the same page you can rename lamps, fix an IP address, switch a lamp off for the show, change the order
+with the arrows, and **Test the lamps**: they go red, green, blue, white and purple, and the program
+measures how fast every lamp reacts. If one lamp is visibly faster than the others, the test suggests a
+**delay** for it. Click **Save changes** when you changed something.
+
+### 5. Check that everything is ready
+
+![The Check page: everything green, three lamps reachable with their response times](docs/images/app-check.png)
+
+The **Check** page tests Python and the packages, your settings, every lamp (reachable? key right? how
+fast?) and the sound, and tells you what to do about every red line. Run it before every set.
+
+### 6. Tune the timing (once)
+
+The light should land exactly on the kick. How long a lamp takes to react depends on your lamps and your
+wifi, so you tune it once:
+
+1. Play a track with a clear kick.
+2. On the **Show** page, switch on **Tuning mode**. The lamps now only flash white on every beat.
+3. Does the flash come **after** the kick? Click **+10** (the program sends earlier). **Before** the kick?
+   Click **−10**. Use ±50 for big steps.
+4. Optional: try the three ways of sending colours on the **Settings** page (*colour*, *control*, *music*)
+   and keep the one that looks tightest. In *colour* mode many Tuya bulbs fade a little by themselves, which
+   feels like a small delay.
+
+Switch tuning mode off again. The timing is saved.
+
+### 7. Your first set
+
+Click **Start the show** and play music. That's all.
+
+- **Sound**: by default the program listens to what you hear on this PC. Using rekordbox with a controller?
+  rekordbox then often takes the sound card for itself (ASIO). Turn on **PC MASTER OUT** in rekordbox's
+  audio settings, so the mix also goes to a Windows output, and choose that output on the **Settings** page
+  if it isn't your default one.
+- **Light**: on the Show page you choose the style (*calm*, *mix*, *wild*), the colours (*auto* follows the
+  mood of the music; or a fixed palette like *neon*, *ocean*, *fire*), the maximum brightness, and **New
+  colour**. **Normal light** pauses the show with calm warm light, for between sets.
+- **Record this set** saves what the program hears in the `recordings` folder, to analyze it afterwards.
+- **Without lamps** shows the light only on the screen, to try things out.
+
+Everything you change is saved for the next time.
+
+![The Settings page: where the program listens (what you hear on this PC, an output of your controller, or a microphone), how colours are sent, safe mode](docs/images/app-settings.png)
+
+## On your phone
+
+<img src="docs/images/phone.png" alt="The phone dashboard: three lamps live, DROP, 128 BPM" width="270" align="right">
+
+The Show page has a **QR code**. Scan it with your phone's camera (same wifi as the PC) and you see the show
+live in the DJ booth: the lamps, the tempo, the key, where you are in the phrase, and what happened. You
+can also change the timing, the style, the colours and the brightness, or switch to normal light.
+
+The link contains a secret code, so nobody else on the network can change your lights. The first time,
+Windows may ask whether Python may use the network: allow **Private networks**, otherwise your phone can't
+connect. Only the PC itself can change the lamp list, the settings files or quit the program.
+
+<br clear="right">
+
+## Analyze a recording of your set
+
+![The Analyze page: a recording of 4:05 at 126.3 BPM with 2 drops, and the list of recordings](docs/images/app-analyze.png)
+
+On the **Analyze** page you pick a recording (your recordings are listed; *Choose a file…* opens any WAV,
+or mp3/flac/m4a when [ffmpeg](https://ffmpeg.org) is installed). In a few minutes the program runs the whole
+set through exactly the same analysis and light show as live, and shows the tempo, the drops, the buildups
+and the breakdowns. **Open the report** for all the details:
+
+![The report: summary tiles, the lamps, and a timeline with the parts of the music, the colours of every lamp and the drops](docs/images/report.png)
+
+- a timeline of the whole set (zoom with the mouse wheel): loudness and kicks, the part of the music, the
+  colour of every lamp, the tempo, and the drops
+- a preview: press **Play** and you hear the recording while the lamps on screen do what your real lamps
+  would do
+- a list of everything the program heard and did; click a line to jump there
+
+You can also drag a recording onto **`analyze.bat`**.
+
+### Check the beats and drops yourself
+
+The report is made to check whether the program hears your music right:
+
+- **Beats**: press Play and switch on **Beat click**. You hear a tick on every beat the program found (a
+  higher one on the 1 of the bar); the ticks should land on the kicks. Zoom in on the timeline and white
+  lines show the beat grid on top of the loudness, where the peaks are the kicks. Compare the tempo with the
+  BPM in rekordbox.
+- **A drop it missed**: pause where the drop is and press **+ Missed drop here** (or the `D` key).
+- **A drop that wasn't one**: click **Not a drop** next to that line in the list.
+- **Save marks**: your browser saves `<recording>.marks.json` (usually in Downloads). Put it next to the
+  recording and analyze it again: the program then says how many of your real drops it found, which it
+  missed and which were false.
+
+Your marks don't change the program. Recordings with marked mistakes are exactly what is needed to make the
+drop detection better without tuning it to one set: keep them (the WAV and the `.marks.json`).
+
+## The light show in detail
 
 **Three levels, like a lighting designer.** The music is sorted by energy into LOW, MID and HIGH (like the
 "Mood" in rekordbox). Higher means brighter and more movement. The groove stays below the maximum
 (75 / 88 / 97%); only the drop gets 100%, so the drop feels bigger.
 
+**On the beat, not in between.** Brightness jumps *on* the beat and falls back to dimmed. Nothing jerky
+happens between the beats (no flashes on hi-hats, no colour changes per bar). The *calm* style makes it a
+flowing wave instead: bright on the beat, soft in between. *wild* is deeper and faster.
+
 **Colour fits the mood and always changes slowly.** The colour only changes at a new part of the music
 (drop, kick back after a breakdown, new track), and never suddenly: a normal change takes 8 seconds, at a
-drop 5 seconds. Only the brightness reacts fast, on the beat. With the `auto` theme the colour follows the
-mood: minor + high energy = red, minor and calm = purple or deep blue, major + high energy = orange/gold,
-major and calm = teal/cyan. The other themes (`warm`, `fire`, `sunset`, `neon`, `ocean`, `toxic`, `rave`)
-are fixed palettes that move one step at every new scene.
+drop 5 seconds. With the *auto* colours the colour follows the mood: minor + high energy = red, minor and
+calm = purple or deep blue, major + high energy = orange/gold, major and calm = teal/cyan. The other colour
+themes (*warm*, *fire*, *sunset*, *neon*, *ocean*, *toxic*, *rave*) are fixed palettes that move one step at
+every new part.
 
 **The room moves along.** Looking straight into a bulb you only see brightness; walls and ceiling only show
 movement when the lamps differ from each other. So underneath the beat there is always a slow **colour
-wave** (the hue rolls along the row of lamps) and a **light sweep** (the brightest spot moves back and forth,
-4 bars per side). In groove and drop the colours stay saturated, because white and pastel hardly show on a
-wall.
+wave** (the colour rolls along the row of lamps) and a **light sweep** (the brightest spot moves back and
+forth, 4 bars per side). In groove and drop the colours stay saturated, because white and pastel hardly show
+on a wall.
 
-**Movements** (change every 8 bars, always in the same order, depending on the level):
+| In the music | Light |
+|---|---|
+| Quiet part (vocals, pads, intro, breakdown, no kick) | no beat light; a soft wave of light across the lamps, in one colour |
+| Groove (kick running) | bright *on* every kick, then quickly back to dimmed (not off). Follows how loud the music is. When the kick stops, so does the beat light |
+| Bass turned out, beat keeps going | the middle lamp breathes softly, the outer lamps tick along on the beat |
+| Buildup | one colour that gets brighter and whiter; in the last bar a countdown 3-2-1-dark |
+| Silence right before the drop | blackout |
+| Drop | impact: all lamps fully on, 2 bars all together on the kick, then big patterns. The colour moves to a new one in 5 s. Only the drop goes to 100% |
+| Kick returns after a breakdown | softly brighter in its own colour |
+| Low-pass filter on the mixer | "tunnel": the light pulls back to the middle lamp |
+
+**Movements** (change every 8 bars, in a fixed order, depending on the level):
 
 | Pattern | What you see |
 |---|---|
@@ -68,11 +304,11 @@ wall.
 | `fan-out` | every kick bursts from the middle outwards |
 | `offbeat` | house: the middle lamp on the kick, the outer lamps pulse softly on the offbeat (hi-hat) |
 
-**Fills.** In the last bar before a new phrase the light now and then does something else for one bar (in
-turn): `stop` (2½ beats of hits, then dark until the 1 of the new phrase), `roll` (the light rolls across the
-lamps every half beat), `sweep` (on every beat the light runs from left to right), `double` (double time:
-outer lamps on the beat, middle in between) and `stack` (one more lamp on every beat). Fills change only
-brightness and movement, never the colour.
+**Fills.** In the last bar before a new phrase the light now and then does something else for one bar:
+`stop` (2½ beats of hits, then dark until the 1 of the new phrase), `roll` (the light rolls across the lamps
+every half beat), `sweep` (on every beat the light runs from left to right), `double` (double time: outer
+lamps on the beat, middle in between) and `stack` (one more lamp on every beat). Fills change only brightness
+and movement, never the colour.
 
 **Buildups** use, in turn: `pulse` (a pulse per beat, later per half beat, brighter and brighter),
 `accelerate` (a bright spot bounces across the lamps, faster and faster), `fill` (lamps switch on one by
@@ -80,180 +316,79 @@ one), `siren` (swells faster and faster), `snare-chase` (snare hits move the lig
 `breathe`.
 
 **Drops are recognised** when the bass comes back hard after a buildup, after a breakdown of 4 s or longer,
-or after a kick roll. A single bass hit in a breakdown that is gone again is withdrawn within a second.
+or after a kick roll. A single bass hit in a breakdown that is gone again is withdrawn within a second. The
+detection was tuned on real recordings of club sets (it finds about 4 out of 5 drops); a drop right after a
+kick-roll buildup is the one it misses most.
 
 **Made for colour mode.** In colour mode many Tuya bulbs fade to every new colour by themselves. That is why
 the hit on the beat stays up for a moment before it falls back, and why patterns jump per beat instead of
 gliding.
 
-## Installation (once)
+## Problems and tips
 
-**1. Python 3.8 or newer, and the packages**
-```
-pip install -r requirements.txt
-```
+| Problem | What to do |
+|---|---|
+| The app window doesn't open | Open the link that the black window shows in your browser. Without Microsoft Edge or Chrome the app opens in your normal browser. |
+| *LSC DJ Sync seems to be running already* | It is still open (maybe the black window is minimised). The program opens its window again. |
+| No sound / the level stays at zero | rekordbox with ASIO: turn on **PC MASTER OUT** in rekordbox and pick that output on the Settings page. Then run the Check. |
+| Your phone can't connect | Same wifi as the PC? Allow Python on **Private networks** in the Windows firewall. Guest networks often block devices from seeing each other. |
+| A lamp is not reachable | Switched on at the wall? Same network? IP changed? Give the lamps a fixed IP address in your router, and check the Lamps page. |
+| *answers, but … wrong key* | The lamp was removed and added again in Smart Life: click **Get my lamps** again. |
+| The lamps stutter | Wifi bulbs manage about 8 to 12 updates per second. Good 2.4 GHz signal helps; on the command line `--max-rate 7` sends less. |
+| The lamps are out of step with each other | **Test the lamps** on the Lamps page and give the faster lamps the suggested delay. |
+| The colours seem random | Key colours are experimental with music without a clear key: pick a fixed colour theme. |
+| `fromstring` error on Windows | Run `pip install "numpy<2"`. |
 
-**2. Put the lamps in the Smart Life app.** The LSC Smart Connect app cannot be linked to the Tuya developer
-platform, but the lamps work fine with the free **Smart Life** app. Remove them from the LSC app and add
-them in Smart Life.
+Everything the program heard and did is in `lsc_dj.log` in the program folder. When something flickers that
+shouldn't, the report of a recording shows a **flicker check** (brightness jumps *between* the beats, and
+lamps that had to reconnect).
 
-**3. Get the local keys** (needed to control the lamps locally)
-1. Make a free account on https://platform.tuya.com
-2. *Cloud → Development → Create Cloud Project*: choose "Smart Home" and data center **Central Europe**.
-3. In the project: *Devices → Link App Account* → scan the QR code with Smart Life (Me → scan icon).
-4. Write down the **Access ID** and **Access Secret** (Overview tab).
-5. In this folder, run:
-   ```
-   python -m tinytuya wizard
-   ```
-   Fill in the ID/secret, region `eu`, and answer **yes** to the network scan. This makes `devices.json`.
+## Updating
 
-> Re-pairing a lamp in the app gives it a new key. Run the wizard and `setup` again after that.
+1. Download the new version and unzip it.
+2. Copy everything into your program folder, but **keep your own files**: `settings.json`, `lamps.json`,
+   `devices.json`, `tinytuya.json` and the `recordings` folder (the download doesn't contain them, so
+   copying over is safe).
+3. Double-click `install.bat` (new versions can need new packages), then `start.bat`.
 
-**4. Make the lamp list**
-```
-python lsc_dj.py setup
-```
-This makes `lamps.json`. In it you can switch lamps off (`"enabled": false`), fill in a missing IP address,
-or change the order. **The order matters.** With 3 lamps in a row, put the **middle** lamp second in the
-list: it does the bass, the outer two do the mid and high sounds.
+**Coming from 1.0.0?** Your `instellingen.json` and `lampen.json` are taken over automatically into
+`settings.json` and `lamps.json` the first time. The saved latency is corrected for a bug in 1.0.0 (it shifted
+the light 25 ms earlier after every session), so the timing is what you had at the end of your last session.
+The old files are left alone; delete them once everything works.
 
-**5. Check and test**
-```
-python lsc_dj.py check
-python lsc_dj.py test
-```
-`check` (or double-click `check.bat`) shows in one list whether Python, the packages, every lamp, the audio
-and the dashboard port are OK, and what to do when something isn't. `test` makes the lamps go red, green,
-blue, white and purple, and measures how fast every lamp reacts. Then tune the timing once (see below).
+## Command line
 
-## Running
+Everything in the app can also be done with commands, for example to start the show without the window:
 
-Double-click **`start.bat`**, or:
-```
-python lsc_dj.py run
-```
-That's all. Stop with **Ctrl+C**. Your saved timing, control mode, style and colours are used automatically.
+| Command | What |
+|---|---|
+| `python lsc_dj.py` | the app (the same as `start.bat`) |
+| `python lsc_dj.py run` | the show in the terminal (stop with Ctrl+C), with the phone dashboard |
+| `python lsc_dj.py run --calibrate` | tune the timing: `[` `]` ±10 ms, `{` `}` ±50 ms, `m` control mode, `q` save (`calibrate.bat`) |
+| `python lsc_dj.py analyze set.wav` | analyze a recording (`analyze.bat`); `--marks file.json` uses your marks |
+| `python lsc_dj.py check` | the check (`check.bat`) |
+| `python lsc_dj.py test` | the lamp test |
+| `python lsc_dj.py setup` | make `lamps.json` from the `devices.json` of tinytuya's own wizard (`python -m tinytuya wizard`) |
+| `python lsc_dj.py audio` | list the audio devices |
 
-Other options (usually not needed):
+Options of `run` (usually not needed; the ones marked *saved* are remembered):
 
 | Option | What |
 |---|---|
-| `--input "DDJ"` | a specific audio output/input (part of its name); `python lsc_dj.py audio` lists them. Remembered; back to the default with `--input default` |
+| `--input "DDJ"` | a specific audio output/input (part of its name; `audio` lists them). Saved; back with `--input default` |
 | `--mic` | listen through a microphone near the speakers |
-| `--style mix` / `wild` / `calm` | `mix` (default): bright on the beat, quickly back. `wild`: deeper and faster. `calm`: flowing wave. Saved |
-| `--theme auto` / `neon` / ... | colours: `auto` follows the music; `warm`, `fire`, `sunset`, `neon`, `ocean`, `toxic`, `rave` are fixed palettes. Saved |
-| `--max-brightness 0.6` | never brighter than 60% (small room). Saved |
+| `--style calm` / `mix` / `wild` | the style (saved) |
+| `--theme auto` / `neon` / ... | the colours (saved) |
+| `--max-brightness 0.6` | never brighter than 60%, for a small room (saved) |
 | `--safe` | at most 3 flashes per second (photosensitive epilepsy) |
+| `--gamma 2` | brightness curve for the eye (saved) |
 | `--no-key` | don't let the colour depend on the key of the music |
-| `--gamma 2` | brightness curve for the eye; try 1.8–2.2 when dimming near the top makes little visible difference (saved) |
-| `--record set.wav` | record what the program hears, to analyze it afterwards (see below) |
-| `--sim` | no lamps: the colours are shown in the terminal |
-| `--sim --file track.wav` | test with a file instead of live audio, without lamps |
-| `--web-port 8766` / `--no-web` | other port for the dashboard / no dashboard |
-| `--osc 8000` | optional rekordbox link (see below) |
-
-**Audio when DJing:** by default the program listens to what your PC plays (loopback). If you use rekordbox
-with a controller (ASIO), turn on **PC MASTER OUT** in rekordbox: the mix then *also* goes to a Windows
-output the program can listen to (pick it with `--input` if it isn't your default output). Or use `--mic`.
-
-## Dashboard on your phone
-
-When the show starts, the terminal shows a link (and a QR code) like `http://192.168.1.10:8765/?k=...`.
-Open it on your phone (same wifi as the PC) or on the PC itself. You see:
-
-- the lamps live, the tempo, the key, the level (LOW/MID/HIGH), the energy and where you are in the phrase
-- **Timing**: buttons for when the light comes after or before the kick, and calibration mode
-- **Light**: style, colour theme, "new colour", maximum brightness and **normal light** (pauses the show
-  with a calm warm light; switch it off and the show fades back in)
-- **What happened**: drops, buildups, effects, setting changes
-
-Changes are saved and used next time. The `?k=...` part is a secret key that is made once: without it
-nobody else on the network can change your lights. Windows may ask whether Python may use the network the
-first time: allow **Private networks**, otherwise your phone can't connect. For the QR code in the terminal
-the `qrcode` package is needed (it is in `requirements.txt`).
-
-## Tune the timing to the beat (once)
-
-Double-click **`calibrate.bat`**, or:
-```
-python lsc_dj.py run --calibrate
-```
-Play a track with a clear kick. All lamps now only flash white on the beat. Use the keys (or the buttons on
-the dashboard):
-
-| Key | |
-|---|---|
-| `[` / `{` | flash comes **after** the kick: send 10 / 50 ms earlier |
-| `]` / `}` | flash comes **before** the kick: send 10 / 50 ms later |
-| `m` | another control mode: `colour` → `control` → `music` (pick the tightest) |
-| `q` | stop and save to `settings.json` |
-
-In `colour` mode many Tuya bulbs show a soft transition by themselves, which feels like a delay; `control`
-and `music` jump instantly.
-
-**Lamps not in step with each other?** `python lsc_dj.py test` measures the response time of every lamp and
-suggests a `"delay_ms"` for the faster ones in `lamps.json`.
-
-## Analyze a recording of your set
-
-Record what the program hears during a set:
-```
-python lsc_dj.py run --record myset.wav
-```
-Afterwards, drag `myset.wav` onto **`analyze.bat`**, or run:
-```
-python lsc_dj.py analyze myset.wav
-```
-This runs the whole recording through exactly the same analysis and light show as the live show, about 30
-times faster than real time, and opens `myset.lightshow.html` in your browser:
-
-- summary: length, tempo, keys, number of drops/buildups/breakdowns, and how the set was split into parts
-- a timeline of the whole set (zoom with the mouse wheel, drag to scroll): loudness and kicks, the part of
-  the music, the colour of every lamp, the tempo, and red lines at the drops
-- a preview: press play and you hear the recording while the lamps on screen do what your real lamps would
-  do (keep the report next to the recording)
-- a list of everything the program heard and did; click a line to jump there
-
-WAV works always (8/16/24/32-bit and float). mp3, flac and m4a work when [ffmpeg](https://ffmpeg.org) is
-installed. Any WAV/mp3 of a mix works, it doesn't have to be recorded by the program.
-
-### Is it hearing the beats and drops right?
-
-The report is made to check that yourself:
-
-- **Beats:** press play and switch on **Beat click**. You hear a tick on every beat the program found (a
-  higher one on the 1 of the bar); the ticks should land on the kicks. In a breakdown without kicks
-  the ticks stop after a few seconds, just like the beat flashes of the lamps. Zoom in on the timeline and
-  white lines show the beat grid on top of the loudness, where the peaks are the kicks. Compare the tempo
-  with the BPM rekordbox shows.
-- **Missed drop:** pause where the drop is and press **+ Missed drop here** (or the `D` key).
-- **Drop that wasn't one:** click **Not a drop** next to that DROP line in the list.
-- Press **Save marks**: your browser saves `myset.marks.json` (usually in Downloads). Put it next to
-  `myset.wav`, or point to it with `--marks`:
-  ```
-  python lsc_dj.py analyze myset.wav --marks myset.marks.json
-  ```
-  `analyze` then prints how many of your drops it finds, and shows your marks in the report:
-  ```
-    Your marks   7 of 8 real drops found (88%)
-                 missed: 41:12
-                 1 false: 12:30
-  ```
-
-Your marks are also kept in the browser, so you can close the report and continue later. The marks don't
-change the program. Recordings with marked mistakes are what the drop detection needs to get better
-without tuning it to one set; keep them (WAV + `.marks.json`) and share them when you want it improved.
-
-## Updating from 1.0.0
-
-- Your `instellingen.json` and `lampen.json` are taken over automatically into `settings.json` and
-  `lamps.json` the first time 2.0 runs. The old files are left alone; delete them once 2.0 works for you.
-- The saved latency is corrected for the 1.0.0 bug, so the timing is exactly what you had at the end of your
-  last session. Check it once with `calibrate.bat` anyway.
-- Command names are English now: `--kalibreer` → `--calibrate`, `--stijl rustig` → `--style calm`,
-  `--opname` → `--record`, `--input standaard` → `--input default`. `start.bat` and `calibrate.bat` are
-  updated.
+| `--record set.wav` | record what the program hears |
+| `--sim` / `--sim --file track.wav` | no lamps: colours in the terminal / a file instead of live sound |
+| `--dp colour` / `control` / `music` | how colours are sent (saved) |
+| `--max-rate 7` | at most 7 updates per second per lamp |
+| `--web-port 8766` / `--no-web` | another port for the dashboard / no dashboard |
+| `--osc 8000` | the optional rekordbox link (below) |
 
 ## rekordbox link (optional, experimental)
 
@@ -270,30 +405,13 @@ only.
 1. Install and start rkbx_link following its own README (Windows, works with specific rekordbox versions).
 2. In rkbx_link set the OSC target to `127.0.0.1` port `8000` and switch on the beat, time and phrase
    messages (they are off by default).
-3. Start this program with `python lsc_dj.py run --osc 8000`. The status line shows `RBX` as soon as data
+3. Start the show with `python lsc_dj.py run --osc 8000`. The status line shows `RBX` as soon as data
    arrives. Pick a specific deck with `--osc-deck 1` (default `master`).
 
 **Note, untested:** this was tested with a simulated rkbx_link sender, **not** with real rekordbox or
 rkbx_link. rkbx_link is an unofficial tool that reads rekordbox's memory; it only works with certain rekordbox
 versions and can break after an update. Whether rekordbox allows this is outside what could be checked: read
-the terms yourself and use it at your own risk. If it doesn't work, run without `--osc`; you only miss the
-exact bar boundaries.
-
-## Does it flicker anyway?
-
-When you stop (Ctrl+C) the program shows a **flicker check**: which effects made brightness jumps *between*
-the beats, and how often a lamp had to reconnect (wifi). The analysis report shows the same. Send that
-overview along when something flickers that shouldn't.
-
-## Good to know
-
-- **Wifi bulbs are not DMX.** Each lamp manages about 8 to 12 updates per second. If the lamps stutter, try
-  `--max-rate 7`.
-- Give the lamps a **fixed IP address** in your router and make sure they have a good 2.4 GHz signal.
-- **Key colours are experimental.** With music without a clear key the colour choice can be less logical;
-  `--no-key` or a fixed theme gives steady, well-matching colours.
-- Everything the program heard and did during a show is in `lsc_dj.log`.
-- Getting an error about `fromstring` on Windows? `pip install "numpy<2"` helps.
+the terms yourself and use it at your own risk.
 
 ## For developers
 
@@ -303,15 +421,20 @@ The code is in the `lscdj` package; `lsc_dj.py` only starts it (`python -m lscdj
 |---|---|
 | `analysis.py` | beat, tempo, bar/phrase, key, buildup and drop detection |
 | `show.py` | the light show (states, patterns, fills, buildups, room layer, colour) |
-| `engine.py` | analysis → rekordbox → show → pause/brightness/safe mode; shared by `run` and `analyze` |
+| `engine.py` | analysis → rekordbox → show → pause/brightness/safe mode; shared by `run`, `analyze` and the app |
 | `lamps.py` | Tuya protocol, one thread per lamp |
 | `audio.py` | live audio (soundcard loopback/mic) and audio files |
+| `app.py`, `web/app.html` | the app: a local web server with the pages, the show in a background thread, jobs |
 | `dashboard.py`, `web/dashboard.html` | phone dashboard (standard library web server + Server-Sent Events) |
 | `report.py`, `web/report.html` | set analysis and HTML report |
+| `checks.py`, `tuya.py`, `live.py` | the check and lamp test, getting the lamps from the Tuya cloud, live settings |
 | `cli.py`, `settings.py`, `rekordbox.py` | commands, settings files, rkbx_link OSC |
 
+The app only accepts changes from the PC itself (and every request needs the secret code); the phone gets
+the live dashboard. The cloud is only contacted when you click *Get my lamps*.
+
 Tests (no lamps or audio device needed; they use synthetic DJ tracks with known beats and drops from
-`tests/synth.py` and simulated lamps):
+`tests/synth.py`, simulated lamps, and a fake Tuya cloud):
 ```
 pip install pytest
 python -m pytest
@@ -320,3 +443,5 @@ python -m pytest
 code and checks that every colour of every lamp is identical, frame by frame. The synthetic tracks are only
 used to check the program, never to tune it: the detection itself is unchanged since 1.0.0, which was tuned
 on real recordings.
+
+The pictures in this README were made with simulated lamps (`docs/images`).
