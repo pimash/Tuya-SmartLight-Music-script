@@ -3,8 +3,7 @@
 The cloud is only used once, to fetch the secret local key of every lamp (the same as tinytuya's wizard).
 The show itself never uses the cloud.
 """
-import json
-import os
+from .settings import _read_json, _write_json
 
 DEVICES = "devices.json"          # tinytuya's device list (with the local keys)
 TINYTUYA_CONFIG = "tinytuya.json"  # tinytuya's cloud credentials (Access ID / Secret / data center)
@@ -51,21 +50,6 @@ def explain(err):
     if any(s in low for s in ("connection", "timed out", "timeout", "resolve", "network", "ssl")):
         return f"No connection to the Tuya cloud ({msg}). Is this PC online?"
     return f"Tuya cloud error: {msg}"
-
-
-def _read_json(path, default=None):
-    try:
-        with open(path, encoding="utf-8") as f:
-            return json.load(f)
-    except (OSError, ValueError):
-        return default
-
-
-def _write_json(path, data):
-    tmp = path + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as f:
-        json.dump(data, f, indent=2, ensure_ascii=False)
-    os.replace(tmp, path)
 
 
 def saved_credentials():

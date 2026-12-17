@@ -8,6 +8,8 @@ import json
 import os
 import secrets
 import sys
+import threading
+import time
 
 SETTINGS = "settings.json"
 LAMPS = "lamps.json"
@@ -26,12 +28,27 @@ def _read_json(path, default=None):
         return default
 
 
-def _write_json(path, data):
-    """Atomic: write to a .tmp file first, then replace. Never a half-written file."""
-    tmp = path + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as f:
-        json.dump(data, f, indent=2, ensure_ascii=False)
-    os.replace(tmp, path)
+_write_lock = threading.RLock()          # the app writes from several threads (show, jobs, clicks)
+
+
+def _write_json(path, data, tries=40):
+    """Atomic: write to a .tmp file first, then replace. Never a half-written file.
+
+    On Windows a file can't be replaced while someone has it open for reading (the app window reads the
+    settings and the lamp list every second), so the replace is tried again for up to a second.
+    """
+    with _write_lock:
+        tmp = path + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(data, f, indent=2, ensure_ascii=False)
+        for i in range(tries):
+            try:
+                os.replace(tmp, path)
+                return
+            except PermissionError:
+                if i == tries - 1:
+                    raise
+                time.sleep(0.025)
 
 
 def load_settings():
@@ -40,13 +57,14 @@ def load_settings():
 
 
 def save_settings(d):
-    cur = load_settings()
-    cur.update(d)
-    try:
-        _write_json(SETTINGS, cur)
-        return True
-    except Exception:
-        return False
+    with _write_lock:                   # read-change-write in one go, so two saves don't undo each other
+        cur = load_settings()
+        cur.update(d)
+        try:
+            _write_json(SETTINGS, cur)
+            return True
+        except Exception:
+            return False
 
 
 def convert_v1_settings(old):

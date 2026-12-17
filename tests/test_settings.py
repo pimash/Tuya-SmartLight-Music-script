@@ -54,3 +54,21 @@ def test_load_lamps(in_tmp):
         settings.load_lamps("bad.json")
     with pytest.raises(SystemExit):
         settings.load_lamps("missing.json")
+
+
+def test_write_waits_while_windows_holds_the_file(in_tmp, monkeypatch):
+    """On Windows a file that is open for reading can't be replaced for a moment: try again."""
+    real, calls = settings.os.replace, []
+
+    def busy_twice(src, dst):
+        calls.append(dst)
+        if len(calls) <= 2:
+            raise PermissionError(13, "The process cannot access the file")
+        real(src, dst)
+    monkeypatch.setattr(settings.os, "replace", busy_twice)
+    assert settings.save_settings({"style": "wild"})
+    assert len(calls) == 3 and json.loads((in_tmp / "settings.json").read_text())["style"] == "wild"
+    calls.clear()
+    monkeypatch.setattr(settings.os, "replace", lambda s, d: (_ for _ in ()).throw(PermissionError(13, "busy")))
+    with pytest.raises(PermissionError):
+        settings._write_json("lamps.json", [], tries=3)
