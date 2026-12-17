@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>__TITLE__</title>
+<style>
+  :root { --bg: #0b0d12; --card: #141821; --card2: #1a1f2b; --line: #262c3b; --text: #e8ecf4; --muted: #8b94a8;
+    --m0: #3b5bdb; --m1: #2f9e44; --m2: #f59f00; --m3: #e03131; --m4: #495057; --m5: #dee2e6; --radius: 14px; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--text); font: 14.5px/1.45 system-ui, -apple-system,
+    "Segoe UI", Roboto, sans-serif; }
+  .wrap { max-width: 1280px; margin: 0 auto; padding: 18px; }
+  h1 { font-size: 20px; margin: 0; }
+  .sub { color: var(--muted); font-size: 13px; margin-top: 3px; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin: 16px 0; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px; }
+  .card .l { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .7px; }
+  .card .v { font-size: 22px; font-weight: 720; margin-top: 2px; font-variant-numeric: tabular-nums; }
+  .card .s { color: var(--muted); font-size: 12.5px; }
+  .player { display: grid; grid-template-columns: minmax(260px, 1fr) 1.3fr; gap: 12px; }
+  @media (max-width: 820px) { .player { grid-template-columns: 1fr; } }
+  .stage { background: radial-gradient(120% 150% at 50% 0%, #161b27 0%, #0b0d12 72%); border: 1px solid var(--line);
+    border-radius: var(--radius); display: flex; justify-content: space-around; align-items: center; padding: 26px 12px;
+    min-height: 150px; gap: 8px; flex-wrap: wrap; }
+  .bulb { width: 82px; height: 82px; border-radius: 50%; border: 1px solid #2a3142; background: #10131a; }
+  .info { display: flex; flex-direction: column; gap: 10px; }
+  .now { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .chip { font-weight: 750; font-size: 12.5px; padding: 4px 10px; border-radius: 99px; text-transform: uppercase;
+    letter-spacing: .6px; color: #fff; background: #333; }
+  .fx { color: var(--muted); }
+  .transport { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  button { font: inherit; color: var(--text); background: var(--card2); border: 1px solid var(--line); border-radius: 10px;
+    padding: 8px 13px; cursor: pointer; }
+  button:hover { border-color: #3a4258; }
+  button.play { background: #263063; border-color: #3a4690; min-width: 110px; font-weight: 650; }
+  button[aria-pressed="true"] { background: #2b3350; border-color: #4a5680; }
+  .time { font-variant-numeric: tabular-nums; font-size: 18px; font-weight: 650; }
+  .warn { color: #ffc46b; font-size: 13px; }
+  .tl { margin-top: 14px; }
+  .tools { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 10px 0 8px; }
+  .legend { display: flex; gap: 12px; flex-wrap: wrap; margin-left: auto; color: var(--muted); font-size: 12.5px; }
+  .legend i { display: inline-block; width: 11px; height: 11px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
+  canvas { display: block; width: 100%; border-radius: 10px; background: #0f1219; border: 1px solid var(--line); }
+  #ov { height: 56px; cursor: pointer; }
+  #dt { cursor: grab; touch-action: none; }
+  #dt.drag { cursor: grabbing; }
+  table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+  td, th { text-align: left; padding: 7px 8px; border-bottom: 1px solid #1d2230; }
+  th { color: var(--muted); font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: .6px; }
+  tr.ev { cursor: pointer; } tr.ev:hover td { background: #161b26; }
+  td.t { font-variant-numeric: tabular-nums; color: var(--muted); width: 70px; }
+  .k-drop { color: #ff8f8f; font-weight: 650; } .k-buildup { color: #ffc46b; }
+  .filters { display: flex; gap: 6px; margin: 6px 0 8px; flex-wrap: wrap; }
+  .grid2 { display: grid; grid-template-columns: 1.3fr 1fr; gap: 12px; margin-top: 14px; }
+  @media (max-width: 900px) { .grid2 { grid-template-columns: 1fr; } }
+  .scroll { max-height: 420px; overflow: auto; }
+  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .8px; color: var(--muted); margin: 0 0 8px; }
+  .explain p { margin: 0 0 8px; color: #c7cdda; }
+  .explain b { color: var(--text); }
+  footer { color: var(--muted); font-size: 12px; text-align: center; margin: 20px 0 6px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1 id="title"></h1>
+  <div class="sub" id="sub"></div>
+  <div class="cards" id="cards"></div>
+
+  <div class="player">
+    <div class="stage" id="stage"></div>
+    <div class="card info">
+      <div class="now"><span class="chip" id="mode">--</span><span class="fx" id="fx"></span></div>
+      <div class="now"><span class="time" id="time">0:00</span><span class="fx" id="nowinfo"></span></div>
+      <div class="transport">
+        <button class="play" id="play">▶ Afspelen</button>
+        <button id="back">−10 s</button><button id="fwd">+10 s</button>
+        <button id="follow" aria-pressed="true">Tijdlijn volgt</button>
+      </div>
+      <div class="warn" id="audiowarn" hidden></div>
+      <div class="fx">Klik in de tijdlijn om ergens heen te springen; slepen = schuiven, scrollen = in- en uitzoomen.
+        Spatie = afspelen/pauze.</div>
+    </div>
+  </div>
+
+  <div class="tl">
+    <canvas id="ov" aria-label="Overzicht van de hele set"></canvas>
+    <div class="tools">
+      <button id="zfit">Hele set</button><button id="zout">− uitzoomen</button><button id="zin">+ inzoomen</button>
+      <span class="fx" id="zinfo"></span>
+      <div class="legend" id="legend"></div>
+    </div>
+    <canvas id="dt" aria-label="Tijdlijn"></canvas>
+  </div>
+
+  <div class="grid2">
+    <div class="card">
+      <h2>Wat het programma hoorde en deed</h2>
+      <div class="filters" id="filters"></div>
+      <div class="scroll"><table><thead><tr><th>Tijd</th><th>Gebeurtenis</th></tr></thead><tbody id="evs"></tbody></table></div>
+    </div>
+    <div class="card explain">
+      <h2>Zo lees je dit</h2>
+      <p>Dit is een <b>simulatie</b> van wat je lampen live zouden doen bij deze opname, met precies dezelfde analyse en
+        lichtshow als <code>python lsc_dj.py run</code>. Echte wifi-lampen doen ongeveer 10 updates per seconde en
+        faden in kleur-modus zelf een beetje, dus live is het iets zachter.</p>
+      <p><b>Tijdlijn</b>, van boven naar beneden: luidheid met de kicks, het deel van de muziek (kleur = rustig, groove,
+        buildup, drop, stilte), per lamp de kleur en helderheid, en het tempo.</p>
+      <p><b>Rode lijnen</b> zijn drops. Mist het programma een drop die jij wel hoort, of ziet het een drop die er
+        niet is? Noteer de tijd: met die plekken in een opname kan de herkenning verbeterd worden.</p>
+      <p id="flick"></p>
+    </div>
+  </div>
+  <footer id="foot"></footer>
+</div>
+<audio id="audio" preload="auto"></audio>
+<script id="data" type="application/json">__DATA__</script>
+<script>
+"use strict";
+const D = JSON.parse(document.getElementById("data").textContent);
+const $ = (id) => document.getElementById(id);
+const dec = (b64) => { const s = atob(b64), a = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i); return a; };
+const COL = dec(D.colors), MODE = dec(D.mode), NIV = dec(D.niveau), ENERGY = dec(D.energy), LEVEL = dec(D.level),
+      KICK = dec(D.kick), BPM = new Uint16Array(dec(D.bpm).buffer);
+const R = D.meta.rate, L = D.meta.lamps, N = MODE.length, DUR = Math.max(D.meta.duration, N / R);
+const MODE_NL = ["rustig", "groove", "buildup", "drop", "stilte", "kalibreren"];
+const MODE_COL = ["#3b5bdb", "#2f9e44", "#f59f00", "#e03131", "#495057", "#dee2e6"];
+const NIV_NL = ["LAAG", "MIDDEN", "HOOG"];
+
+function mmss(t) { t = Math.max(0, Math.floor(t)); const h = Math.floor(t / 3600), m = Math.floor(t % 3600 / 60), s = t % 60;
+  return h ? `${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}` : `${m}:${String(s).padStart(2, "0")}`; }
+function lowerBound(arr, t) { let lo = 0, hi = arr.length - 1, r = -1;
+  while (lo <= hi) { const m = (lo + hi) >> 1; if (arr[m][0] <= t) { r = m; lo = m + 1; } else hi = m - 1; } return r; }
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+// ---------------- kop en samenvatting ----------------
+const S = D.summary;
+$("title").textContent = `Lichtshow: ${D.meta.file}`;
+$("sub").textContent = `${mmss(DUR)} · ${L} lampen · stijl ${D.meta.stijl} · kleuren ${D.meta.thema} · ` +
+  `doorgerekend in ${Math.round(D.meta.elapsed)} s (${D.meta.speed}x sneller dan live) · ${D.meta.made}`;
+const tempo = S.tempo ? `${S.tempo.median.toFixed(1)}` : "–";
+const tempoSub = S.tempo && S.tempo.max - S.tempo.min >= 0.5 ? `${S.tempo.min.toFixed(1)} – ${S.tempo.max.toFixed(1)} BPM` : "BPM";
+const share = Object.entries(S.tijd_per_deel).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${Math.round(v)}%`).join(", ");
+const cards = [
+  ["Duur", mmss(DUR), ""], ["Tempo", tempo, tempoSub], ["Toonsoort", S.toonsoorten[0] || "–", S.toonsoorten.slice(1).join(", ")],
+  ["Drops", S.drops, S.drops_ingetrokken ? `${S.drops_ingetrokken}x ingetrokken` : ""], ["Buildups", S.buildups, ""],
+  ["Breakdowns", S.breakdowns, ""], ["Knipperen", S.knipperen, "sprongen tussen de beats"], ["Verdeling", "", share],
+];
+$("cards").innerHTML = cards.map(([l, v, s]) => `<div class="card"><div class="l">${esc(l)}</div>` +
+  (v !== "" ? `<div class="v">${esc(v)}</div>` : "") + `<div class="s">${esc(s)}</div></div>`).join("");
+$("legend").innerHTML = MODE_NL.slice(0, 5).map((m, i) => `<span><i style="background:${MODE_COL[i]}"></i>${m}</span>`).join("") +
+  `<span><i style="background:#e03131;width:3px"></i>drop</span>`;
+const fl = Object.entries(D.jumps || {}).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${esc(k)} (${v}x)`).join(", ");
+$("flick").innerHTML = S.knipperen ? `<b>Knipperen:</b> ${S.knipperen}x sprong een lamp tussen de beats fel aan: ${fl}.` :
+  `<b>Knipperen:</b> geen sprongen tussen de beats.` +
+  (S.offbeat_accenten ? ` (${S.offbeat_accenten} bedoelde accenten op de offbeat.)` : "");
+$("foot").textContent = `LSC DJ Sync ${D.meta.version}`;
+
+// ---------------- lampen ----------------
+const stage = $("stage");
+for (let i = 0; i < L; i++) { const b = document.createElement("div"); b.className = "bulb"; stage.appendChild(b); }
+function lampAt(idx, i) { const o = (idx * L + i) * 3; return [COL[o], COL[o + 1], COL[o + 2]]; }
+function paintLamps(idx) {
+  for (let i = 0; i < L; i++) {
+    const [r, g, b] = lampAt(idx, i);
+    const m = Math.max(r, g, b, 1), v = m / 255;
+    const fr = Math.round(r * 255 / m), fg = Math.round(g * 255 / m), fb = Math.round(b * 255 / m);
+    const el = stage.children[i];
+    el.style.background = `radial-gradient(circle at 50% 42%, rgba(255,255,255,${0.55 * v}) 0%, rgba(${fr},${fg},${fb},${0.15 + 0.85 * v}) 38%, rgba(${fr},${fg},${fb},${0.08 + 0.5 * v}) 72%, #10131a 100%)`;
+    el.style.boxShadow = `0 0 ${10 + 50 * v}px ${2 + 14 * v}px rgba(${fr},${fg},${fb},${0.9 * v})`;
+  }
+}
+
+// ---------------- afspelen ----------------
+const audio = $("audio");
+let hasAudio = false, playing = false, virtT = 0, virtStart = 0, follow = true;
+audio.src = D.meta.audio;
+audio.addEventListener("canplay", () => { hasAudio = true; $("audiowarn").hidden = true; });
+audio.addEventListener("error", () => {
+  hasAudio = false;
+  $("audiowarn").hidden = false;
+  $("audiowarn").textContent = `Audio niet gevonden (${decodeURIComponent(D.meta.audio)} naast dit rapport). ` +
+    "De voorvertoning werkt wel, alleen zonder geluid.";
+});
+function curT() { if (hasAudio) return audio.currentTime; return playing ? virtT + (performance.now() - virtStart) / 1000 : virtT; }
+function seek(t) { t = Math.max(0, Math.min(DUR, t)); if (hasAudio) audio.currentTime = t; virtT = t; virtStart = performance.now(); ensureVisible(t, true); }
+function setPlaying(p) {
+  if (p === playing) return;
+  if (p) { if (hasAudio) audio.play().catch(() => { hasAudio = false; virtStart = performance.now(); }); else { virtStart = performance.now(); } }
+  else { if (hasAudio) audio.pause(); else virtT = curT(); }
+  playing = p; $("play").textContent = p ? "❚❚ Pauze" : "▶ Afspelen";
+}
+audio.addEventListener("ended", () => setPlaying(false));
+$("play").onclick = () => setPlaying(!playing);
+$("back").onclick = () => seek(curT() - 10);
+$("fwd").onclick = () => seek(curT() + 10);
+$("follow").onclick = () => { follow = !follow; $("follow").setAttribute("aria-pressed", String(follow)); };
+document.addEventListener("keydown", (e) => {
+  if (e.target.tagName === "INPUT") return;
+  if (e.code === "Space") { e.preventDefault(); setPlaying(!playing); }
+  else if (e.code === "ArrowLeft") seek(curT() - 5);
+  else if (e.code === "ArrowRight") seek(curT() + 5);
+});
+
+// ---------------- tijdlijn ----------------
+const ov = $("ov"), dt = $("dt");
+const LANES = { ruler: 18, level: 54, mode: 14, lamp: 16, bpm: 30, gap: 6 };
+const DT_H = LANES.ruler + LANES.level + LANES.gap + LANES.mode + LANES.gap + L * (LANES.lamp + 2) + LANES.gap + LANES.bpm + 6;
+dt.style.height = DT_H + "px";
+let view = { t0: 0, span: Math.min(DUR, 120) };
+const drops = D.events.filter((e) => e.kind === "drop").map((e) => e.t);
+const buStarts = D.events.filter((e) => e.kind === "mode" && e.text === "buildup").map((e) => e.t);
+
+function fitCanvas(c, h) {
+  const dpr = window.devicePixelRatio || 1, w = c.clientWidth;
+  if (c.width !== Math.round(w * dpr) || c.height !== Math.round(h * dpr)) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); }
+  const ctx = c.getContext("2d"); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); return [ctx, w];
+}
+function range(t0, t1) { return [Math.max(0, Math.floor(t0 * R)), Math.min(N, Math.max(Math.floor(t0 * R) + 1, Math.ceil(t1 * R)))]; }
+
+function drawModeBand(ctx, x0, w, y, h, t0, span) {
+  for (let x = 0; x < w; x++) {
+    const [a] = range(t0 + span * x / w, t0 + span * (x + 1) / w);
+    if (a >= N) break;
+    ctx.fillStyle = MODE_COL[MODE[a]] || "#333"; ctx.fillRect(x0 + x, y, 1.05, h);
+  }
+}
+function drawLevel(ctx, w, y, h, t0, span, withKicks) {
+  ctx.fillStyle = "#2a3346";
+  for (let x = 0; x < w; x++) {
+    const [a, b] = range(t0 + span * x / w, t0 + span * (x + 1) / w);
+    let m = 0, k = 0; for (let i = a; i < b; i++) { if (LEVEL[i] > m) m = LEVEL[i]; k |= KICK[i]; }
+    const hh = (m / 255) * h; ctx.fillStyle = "#3a4766"; ctx.fillRect(x, y + h - hh, 1.05, hh);
+    if (withKicks && k && span / w < 0.06) { ctx.fillStyle = "#c9d3ff"; ctx.fillRect(x, y + h - 4, 1.05, 4); }
+  }
+  ctx.strokeStyle = "rgba(255,196,107,.85)"; ctx.lineWidth = 1.2; ctx.beginPath();
+  for (let x = 0; x < w; x++) {
+    const [a] = range(t0 + span * x / w, t0 + span * (x + 1) / w); if (a >= N) break;
+    const yy = y + h - (ENERGY[a] / 255) * (h - 2) - 1; x ? ctx.lineTo(x, yy) : ctx.moveTo(x, yy);
+  }
+  ctx.stroke();
+}
+function drawLamps(ctx, w, y, t0, span) {
+  for (let i = 0; i < L; i++) {
+    const yy = y + i * (LANES.lamp + 2);
+    for (let x = 0; x < w; x++) {
+      const [a, b] = range(t0 + span * x / w, t0 + span * (x + 1) / w); if (a >= N) break;
+      let best = a, bv = -1;
+      for (let j = a; j < b; j++) { const o = (j * L + i) * 3, v = COL[o] + COL[o + 1] + COL[o + 2]; if (v > bv) { bv = v; best = j; } }
+      const o = (best * L + i) * 3; ctx.fillStyle = `rgb(${COL[o]},${COL[o + 1]},${COL[o + 2]})`; ctx.fillRect(x, yy, 1.05, LANES.lamp);
+    }
+  }
+}
+function drawBpm(ctx, w, y, h, t0, span) {
+  let lo = 1e9, hi = 0; for (let i = 0; i < N; i++) { const b = BPM[i]; if (b > 0) { if (b < lo) lo = b; if (b > hi) hi = b; } }
+  if (hi === 0) return; lo = lo / 10 - 1; hi = hi / 10 + 1;
+  ctx.strokeStyle = "#8fb3ff"; ctx.lineWidth = 1.3; ctx.beginPath(); let pen = false;
+  for (let x = 0; x < w; x++) {
+    const [a] = range(t0 + span * x / w, t0 + span * (x + 1) / w); if (a >= N) break;
+    const b = BPM[a] / 10; if (!b) { pen = false; continue; }
+    const yy = y + h - 3 - (b - lo) / (hi - lo) * (h - 6); pen ? ctx.lineTo(x, yy) : ctx.moveTo(x, yy); pen = true;
+  }
+  ctx.stroke();
+  ctx.fillStyle = "#8b94a8"; ctx.font = "11px system-ui"; ctx.textBaseline = "top";
+  const [a] = range(t0, t0 + span); const b0 = BPM[Math.min(a, N - 1)] / 10;
+  ctx.fillText(b0 ? `${b0.toFixed(1)} BPM` : "BPM", 4, y + 2);
+}
+function niceStep(span, w) { const target = span / (w / 90); const steps = [1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1800];
+  for (const s of steps) if (s >= target) return s; return 3600; }
+
+const dtOff = document.createElement("canvas");
+let dtKey = "";
+function drawDetail() {
+  const [vctx, w] = fitCanvas(dt, DT_H);
+  const key = `${view.t0.toFixed(3)}|${view.span.toFixed(3)}|${dt.width}|${dt.height}`;
+  if (key !== dtKey) { dtKey = key; renderDetail(w); }
+  vctx.setTransform(1, 0, 0, 1, 0, 0); vctx.clearRect(0, 0, dt.width, dt.height); vctx.drawImage(dtOff, 0, 0);
+  const dpr = window.devicePixelRatio || 1; vctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const { t0, span } = view;
+  const pt = curT(); if (pt >= t0 && pt <= t0 + span) { const x = (pt - t0) / span * w; vctx.fillStyle = "#fff"; vctx.fillRect(x - 0.75, 0, 1.5, DT_H); }
+  $("zinfo").textContent = `${mmss(t0)} – ${mmss(t0 + span)}`;
+}
+function renderDetail(w) {
+  const dpr = window.devicePixelRatio || 1;
+  dtOff.width = dt.width; dtOff.height = dt.height;
+  const ctx = dtOff.getContext("2d"); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, w, DT_H);
+  const { t0, span } = view;
+  let y = 0;
+  // liniaal
+  ctx.fillStyle = "#8b94a8"; ctx.font = "11px system-ui"; ctx.textBaseline = "top";
+  const st = niceStep(span, w);
+  for (let t = Math.ceil(t0 / st) * st; t <= t0 + span; t += st) {
+    const x = (t - t0) / span * w; ctx.fillRect(x, 12, 1, 6); ctx.fillText(mmss(t), x + 3, 1);
+  }
+  y += LANES.ruler;
+  drawLevel(ctx, w, y, LANES.level, t0, span, true); y += LANES.level + LANES.gap;
+  drawModeBand(ctx, 0, w, y, LANES.mode, t0, span); y += LANES.mode + LANES.gap;
+  drawLamps(ctx, w, y, t0, span); y += L * (LANES.lamp + 2) + LANES.gap;
+  drawBpm(ctx, w, y, LANES.bpm, t0, span);
+  // markeringen
+  ctx.font = "bold 11px system-ui";
+  for (const t of buStarts) { if (t < t0 || t > t0 + span) continue; const x = (t - t0) / span * w;
+    ctx.fillStyle = "rgba(245,159,0,.9)"; ctx.fillRect(x, LANES.ruler, 1.5, DT_H - LANES.ruler); }
+  for (const t of drops) { if (t < t0 || t > t0 + span) continue; const x = (t - t0) / span * w;
+    ctx.fillStyle = "#ff4d4d"; ctx.fillRect(x - 1, LANES.ruler, 2.5, DT_H - LANES.ruler);
+    ctx.fillText("DROP", x + 4, LANES.ruler + 2); }
+}
+const ovOff = document.createElement("canvas");
+let ovKey = "";
+function drawOverview() {
+  const [ctx, w] = fitCanvas(ov, 56);
+  const dpr = window.devicePixelRatio || 1;
+  if (ovKey !== `${ov.width}|${ov.height}`) {
+    ovKey = `${ov.width}|${ov.height}`;
+    ovOff.width = ov.width; ovOff.height = ov.height;
+    const o = ovOff.getContext("2d"); o.setTransform(dpr, 0, 0, dpr, 0, 0);
+    drawLevel(o, w, 2, 30, 0, DUR, false);
+    drawModeBand(o, 0, w, 36, 16, 0, DUR);
+    o.fillStyle = "#ff4d4d"; for (const t of drops) o.fillRect(t / DUR * w - 0.75, 0, 1.5, 56);
+  }
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, ov.width, ov.height); ctx.drawImage(ovOff, 0, 0);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.strokeStyle = "rgba(255,255,255,.85)"; ctx.lineWidth = 1.5;
+  ctx.strokeRect(view.t0 / DUR * w + 0.75, 0.75, Math.max(3, view.span / DUR * w) - 1.5, 54.5);
+  const pt = curT(); ctx.fillStyle = "#fff"; ctx.fillRect(pt / DUR * w - 0.75, 0, 1.5, 56);
+}
+function clampView() { view.span = Math.max(4, Math.min(DUR, view.span)); view.t0 = Math.max(0, Math.min(DUR - view.span, view.t0)); }
+function ensureVisible(t, center) {
+  if (center || t < view.t0 || t > view.t0 + view.span) { view.t0 = center ? t - view.span * 0.3 : t - view.span * 0.1; clampView(); }
+}
+$("zfit").onclick = () => { view = { t0: 0, span: DUR }; };
+$("zin").onclick = () => { const c = view.t0 + view.span / 2; view.span /= 2; view.t0 = c - view.span / 2; clampView(); };
+$("zout").onclick = () => { const c = view.t0 + view.span / 2; view.span *= 2; view.t0 = c - view.span / 2; clampView(); };
+function ovSeek(e) { const r = ov.getBoundingClientRect(); const t = (e.clientX - r.left) / r.width * DUR; view.t0 = t - view.span / 2; clampView(); seek(t); }
+let ovDown = false;
+ov.addEventListener("pointerdown", (e) => { ovDown = true; ov.setPointerCapture(e.pointerId); ovSeek(e); });
+ov.addEventListener("pointermove", (e) => { if (ovDown) ovSeek(e); });
+ov.addEventListener("pointerup", () => { ovDown = false; });
+let drag = null;
+dt.addEventListener("pointerdown", (e) => { drag = { x: e.clientX, t0: view.t0, moved: false }; dt.setPointerCapture(e.pointerId); dt.classList.add("drag"); });
+dt.addEventListener("pointermove", (e) => {
+  if (!drag) return; const r = dt.getBoundingClientRect(); const dx = e.clientX - drag.x;
+  if (Math.abs(dx) > 3) drag.moved = true; view.t0 = drag.t0 - dx / r.width * view.span; clampView();
+  if (drag.moved && follow) { follow = false; $("follow").setAttribute("aria-pressed", "false"); }
+});
+dt.addEventListener("pointerup", (e) => {
+  dt.classList.remove("drag"); if (!drag) return;
+  if (!drag.moved) { const r = dt.getBoundingClientRect(); seek(view.t0 + (e.clientX - r.left) / r.width * view.span); }
+  drag = null;
+});
+dt.addEventListener("wheel", (e) => {
+  e.preventDefault(); const r = dt.getBoundingClientRect(); const f = (e.clientX - r.left) / r.width;
+  const tc = view.t0 + f * view.span; const z = Math.exp((e.deltaY || e.deltaX) * 0.0015);
+  view.span *= z; view.t0 = tc - f * view.span; clampView();
+}, { passive: false });
+
+// ---------------- gebeurtenissen ----------------
+const KINDS = { drop: "Drops", buildup: "Buildups", breakdown: "Breakdowns", fx: "Effecten", tempo: "Tempo", alles: "Alles" };
+let filt = "belangrijk";
+function rows() {
+  const out = [];
+  for (const e of D.events) {
+    let kind = e.kind, text = e.text;
+    if (kind === "mode") {
+      if (text === "buildup") kind = "buildup", text = "Buildup begint";
+      else if (text === "drop") continue;
+      else if (text === "rustig stuk") kind = "breakdown", text = "Rustig stuk / breakdown";
+      else if (text === "groove") kind = "groove", text = "Groove (kick loopt)";
+      else if (text === "stilte") kind = "stilte", text = "Stilte";
+    } else if (kind === "kick_return") kind = "groove", text = "Kick terug";
+    else if (kind === "drop_cancel") kind = "drop", text = "Drop ingetrokken (losse bas-klap)";
+    out.push({ t: e.t, kind, text });
+  }
+  return out;
+}
+const ROWS = rows();
+function renderEvents() {
+  const opts = [["belangrijk", "Belangrijk"], ["drop", "Drops"], ["buildup", "Buildups"], ["breakdown", "Breakdowns"], ["alles", "Alles"]];
+  $("filters").innerHTML = opts.map(([k, l]) => `<button data-f="${k}" aria-pressed="${k === filt}">${l}</button>`).join("");
+  $("filters").querySelectorAll("button").forEach((b) => b.onclick = () => { filt = b.dataset.f; renderEvents(); });
+  const keep = (r) => filt === "alles" ? true : filt === "belangrijk" ? ["drop", "buildup", "breakdown"].includes(r.kind) : r.kind === filt;
+  const sel = ROWS.filter(keep);
+  $("evs").innerHTML = sel.length ? sel.map((r, i) => `<tr class="ev" data-t="${r.t}"><td class="t">${mmss(r.t)}</td>` +
+    `<td class="k-${r.kind}">${esc(r.text)}</td></tr>`).join("") : `<tr><td colspan="2" class="fx">Niets gevonden.</td></tr>`;
+  $("evs").querySelectorAll("tr.ev").forEach((tr) => tr.onclick = () => { const t = Number(tr.dataset.t); seek(Math.max(0, t - 2)); });
+}
+renderEvents();
+
+// ---------------- lus ----------------
+let lastIdx = -1;
+function tick() {
+  let t = curT();
+  if (!hasAudio && playing && t >= DUR) { setPlaying(false); virtT = DUR; t = DUR; }
+  const idx = Math.max(0, Math.min(N - 1, Math.floor(t * R)));
+  if (idx !== lastIdx) {
+    lastIdx = idx; paintLamps(idx);
+    const m = MODE[idx]; $("mode").textContent = MODE_NL[m]; $("mode").style.background = MODE_COL[m];
+    $("mode").style.color = m === 5 ? "#111" : "#fff";
+    const f = lowerBound(D.fx, t); $("fx").textContent = f >= 0 ? D.fx[f][1] : "";
+    const k = lowerBound(D.keys, t); const bpm = BPM[idx] / 10;
+    $("nowinfo").textContent = [bpm ? `${bpm.toFixed(1)} BPM` : "", k >= 0 && D.keys[k][1] !== "--" ? D.keys[k][1] : "",
+      NIV_NL[NIV[idx]] || ""].filter(Boolean).join(" · ");
+  }
+  $("time").textContent = `${mmss(t)} / ${mmss(DUR)}`;
+  if (playing && follow && (t > view.t0 + view.span * 0.85 || t < view.t0)) { view.t0 = t - view.span * 0.15; clampView(); }
+  drawDetail(); drawOverview();
+  requestAnimationFrame(tick);
+}
+window.addEventListener("resize", () => { ovKey = ""; dtKey = ""; });
+clampView(); paintLamps(0); requestAnimationFrame(tick);
+</script>
+</body>
+</html>
