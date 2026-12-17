@@ -700,6 +700,8 @@ class App(Dashboard):
                 save["latency_ms"] = int(round(min(MAX_LATENCY_MS, max(0.0, cur + v))))
             elif k == "latency_ms":
                 save["latency_ms"] = int(round(v))
+            elif k == "latency_half_beat":
+                raise Busy("Turn on the timing test first, so the program knows the tempo.")
             elif k in ("style", "theme", "max_brightness", "dp"):
                 save[k] = round(v, 2) if k == "max_brightness" else v
             else:

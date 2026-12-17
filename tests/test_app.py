@@ -136,6 +136,8 @@ def test_set_without_a_show_saves_for_next_time(web, in_tmp):
     assert cfg["latency_ms"] == 110 and cfg["theme"] == "neon"
     code, j = post(web, "/api/set", {"pause": True})
     assert code == 409 and "Start the show" in j["error"]
+    code, j = post(web, "/api/set", {"latency_half_beat": True})          # needs the tempo of a running show
+    assert code == 409 and "timing test" in j["error"]
 
 
 # ---------------------------------------------------------------- lamps

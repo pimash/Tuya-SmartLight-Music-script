@@ -95,8 +95,8 @@ def test_validate():
     for bad in ({}, {"latency_ms": 500}, {"latency_ms": True}, {"pause": "yes"}, {"theme": "pink"}, []):
         with pytest.raises(ValueError):
             validate(bad)
-    assert set(COMMANDS) == {"latency_delta", "latency_ms", "style", "theme", "max_brightness", "calibrate",
-                             "pause", "new_colour", "dp"}
+    assert set(COMMANDS) == {"latency_delta", "latency_ms", "latency_half_beat", "style", "theme",
+                             "max_brightness", "calibrate", "pause", "new_colour", "dp"}
 
 
 def test_urls(dash):
@@ -151,3 +151,14 @@ def test_other_web_server_errors_are_one_line(dash, capsys, monkeypatch):
     assert out.err == ""
     assert out.out == "Web server error (KeyError: 'lamps'). The details are in lsc_dj.log.\n"
     assert len(lines) == 1 and "Traceback" in lines[0] and "KeyError: 'lamps'" in lines[0]
+
+
+def test_both_pages_have_the_half_beat_button():
+    """'Light is between the kicks' on the app and the phone sends the command the engine understands."""
+    import lscdj
+    web = os.path.join(os.path.dirname(lscdj.__file__), "web")
+    for page in ("app.html", "dashboard.html"):
+        with open(os.path.join(web, page), encoding="utf-8") as f:
+            html = f.read()
+        assert 'id="halfBeat"' in html and "latency_half_beat: true" in html, page
+    assert validate({"latency_half_beat": True}) == {"latency_half_beat": True}

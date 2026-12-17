@@ -1,5 +1,22 @@
 # Changelog
 
+## 2.3.0 (2026-12-17)
+
+**New**
+- **Shift half a beat** on the Timing card (app and phone; key `h` in `run --calibrate`). When the light lands
+  between the kicks (on the "and": 1 *and* 2 *and* 3 *and* 4 *and*), one click moves the timing half a beat at
+  the current tempo. With the 10 and 50 ms steps that took many clicks.
+
+**Changed**
+- The Timing card explains what the timing is: the program predicts every kick and sends the light that much
+  earlier, and lamps need time to react, often a few hundred milliseconds, even on a fast network. The number
+  now reads *ms before the beat*, and every button says when to use it: the flash comes after, before or
+  between the kicks.
+- The *Delay* per lamp on the Lamps page is now called **Hold back**, so it can't be mistaken for the timing.
+  It only keeps a faster lamp in step with the others.
+- README: step 6 explains the timing and the new button, and *Problems and tips* has a line for light that
+  lands between the kicks.
+
 ## 2.2.1 (2026-12-17)
 
 **Fixed**

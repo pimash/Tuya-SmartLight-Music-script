@@ -224,6 +224,7 @@ def cmd_run(args):
         print("CALIBRATE: play a track with a clear kick. All lamps flash white on the beat.\n"
               "  Flash comes AFTER the kick  -> press [  (10 ms earlier)  or  {  (50 ms earlier)\n"
               "  Flash comes BEFORE the kick -> press ]  (10 ms later)    or  }  (50 ms later)\n"
+              "  Flash comes BETWEEN the kicks (on the 'and') -> press h  (half a beat)\n"
               "  m = try another control mode (colour / control / music): pick the tightest\n"
               "  q = stop and save\n"
               "  (The same buttons are on the dashboard.)\n")
@@ -249,6 +250,8 @@ def cmd_run(args):
                         engine.set_latency(engine.latency_ms + (50 if k == "{" else 10))
                     elif k in "]}":
                         engine.set_latency(engine.latency_ms - (50 if k == "}" else 10))
+                    elif k == "h":
+                        engine.shift_half_beat()
                     elif k == "m" and not args.sim:
                         dp = DP_MODES[(DP_MODES.index(dp) + 1) % len(DP_MODES)] if dp in DP_MODES else "colour"
                         extra["dp"] = dp

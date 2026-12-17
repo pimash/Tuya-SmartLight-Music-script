@@ -49,6 +49,7 @@ def _choice(options):
 COMMANDS = {
     "latency_delta": _num(-100, 100),
     "latency_ms": _num(0, 425),
+    "latency_half_beat": _bool,
     "style": _choice(STYLES),
     "theme": _choice(tuple(THEMES)),
     "max_brightness": _num(0.05, 1.0),

@@ -103,6 +103,21 @@ class Engine:
         self.an.lead = latency_to_lead(ms)
         return self.latency_ms
 
+    def shift_half_beat(self):
+        """The light lands between the kicks ('1 and 2 and'): move the timing by half a beat at the current
+        tempo, ahead if that fits, otherwise back, whichever needs the least cutting off at 0 or the maximum.
+        Without a tempo nothing changes."""
+        if not self.an.bpm:
+            return self.latency_ms
+        half = 30000.0 / self.an.bpm
+
+        def fit(v):
+            return clip(v, 0.0, MAX_LATENCY_MS)
+        cur = self.latency_ms
+        up, down = cur + half, cur - half
+        best = up if abs(fit(up) - up) <= abs(fit(down) - down) else down
+        return self.set_latency(fit(best))
+
     def settings(self):
         return {"latency_ms": self.latency_ms, "style": self.show.style, "theme": self.show.theme,
                 "max_brightness": round(self.max_brightness, 2), "calibrate": bool(self.show.calib),
@@ -115,6 +130,8 @@ class Engine:
             save["latency_ms"] = self.set_latency(cmd["latency_ms"])
         if "latency_delta" in cmd:
             save["latency_ms"] = self.set_latency(self.latency_ms + float(cmd["latency_delta"]))
+        if cmd.get("latency_half_beat"):
+            save["latency_ms"] = self.shift_half_beat()
         if cmd.get("style") in STYLES:
             self.show.style = cmd["style"]
             save["style"] = self.show.style
@@ -131,8 +148,9 @@ class Engine:
         if cmd.get("new_colour"):
             self.show.request_scene()
         if cmd:
-            parts = [f"latency = {self.latency_ms} ms"] if ("latency_ms" in cmd or "latency_delta" in cmd) else []
-            parts += [f"{k} = {v}" for k, v in cmd.items() if k not in ("latency_ms", "latency_delta")]
+            timing = ("latency_ms", "latency_delta", "latency_half_beat")
+            parts = [f"latency = {self.latency_ms} ms"] if any(k in cmd for k in timing) else []
+            parts += [f"{k} = {v}" for k, v in cmd.items() if k not in timing]
             self.note(self.ev["t"] if self.ev else 0.0, "setting", "setting: " + ", ".join(parts))
         return save
 
