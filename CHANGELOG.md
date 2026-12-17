@@ -1,5 +1,19 @@
 # Changelog
 
+## 2.2.1 (2026-12-17)
+
+**Fixed**
+- The program window filled up with *SoundcardRuntimeWarning: data discontinuity in recording*. Each of those
+  warnings meant that a piece of sound was lost: the program asked the sound card to keep only 512 samples
+  (12 ms) for it, so every hiccup on the PC longer than that lost sound. The sound card now keeps half a second,
+  so short hiccups lose nothing. Gaps that still happen are counted in `lsc_dj.log` instead of printed.
+- A phone or browser that drops its connection (for example when the phone's screen locks) no longer prints a
+  *ConnectionResetError* traceback in the window. Other errors in the web server are one line in the window,
+  with the details in `lsc_dj.log`.
+- *Audio input: …* appears in the window only when the input changes, and only once it has been opened. It
+  used to appear at every start, also when the input could not be opened. The sample rate is on the same line
+  when it is not 44100 Hz.
+
 ## 2.2.0 (2026-12-17)
 
 **Changed**

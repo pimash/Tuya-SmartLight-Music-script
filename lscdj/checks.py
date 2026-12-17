@@ -94,11 +94,12 @@ def check_lamp(l):
 
 def check_audio(res, timeout=4.0, input_name=None, input_loopback=None):
     try:
-        import soundcard as sc
+        # here, not at the top: it needs numpy (checked above)
+        from .audio import buffer_frames, find_input, load_soundcard, windows_audio
+        sc = load_soundcard()
     except Exception as e:
         res.line("Audio", "bad", f"The soundcard package cannot be loaded: {e}")
         return
-    from .audio import find_input, windows_audio     # here, not at the top: it needs numpy, checked above
     result = {}
 
     def measure():
@@ -112,7 +113,7 @@ def check_audio(res, timeout=4.0, input_name=None, input_loopback=None):
             spk = sc.default_speaker()
             result["name"] = spk.name
             dev = sc.get_microphone(id=str(spk.name), include_loopback=True)
-        with dev.recorder(samplerate=44100, blocksize=512) as rec:
+        with dev.recorder(samplerate=44100, blocksize=buffer_frames(44100)) as rec:
             data = rec.record(numframes=44100)
         import numpy as np
         rms = float(np.sqrt(np.mean(np.square(data)))) if data.size else 0.0
