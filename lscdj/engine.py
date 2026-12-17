@@ -219,7 +219,7 @@ class Engine:
         sh = self.show
         lamps = []
         for i, c in enumerate(self.out):
-            d = {"rgb": hsv_to_hex(c), "v": round(float(c[2]), 3), "name": f"lamp {i + 1}", "ok": True}
+            d = {"rgb": hsv_to_hex(c), "v": round(float(c[2]), 3), "name": f"Lamp {i + 1}", "ok": True}
             if bulbs and i < len(bulbs):
                 d.update(bulbs[i].status())
             lamps.append(d)

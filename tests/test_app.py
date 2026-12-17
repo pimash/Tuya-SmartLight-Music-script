@@ -87,7 +87,7 @@ def wait_job(a, timeout=60):
 def test_pages_and_key(web):
     code, body = get(web, "/")
     page = body.decode()
-    assert code == 200 and "Which lamp is where?" in page
+    assert code == 200 and "Set positions" in page
     for ph in ("__THEMES__", "__STYLES__", "__DP_MODES__", "__REGIONS__", "__VERSION__"):
         assert ph not in page
     assert get(web, "/live")[0] == 200                       # the phone dashboard
@@ -314,7 +314,7 @@ def test_one_job_at_a_time(web):
     gate = threading.Event()
     web.jobs.start("test", "Lamp test", lambda job: gate.wait(5))
     code, j = post(web, "/api/job/check", {})
-    assert code == 409 and "Lamp test" in j["error"]
+    assert code == 409 and "lamp test" in j["error"]
     gate.set()
     wait_job(web)
 

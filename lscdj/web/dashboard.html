@@ -67,6 +67,7 @@
   button:active { transform: translateY(1px); }
   button.primary { background: #263063; border-color: #3a4690; }
   .tbtns { display: grid; grid-template-columns: 1fr auto auto; gap: 8px; align-items: center; margin: 6px 0; }
+  .tbtns button { white-space: nowrap; }
   .tbtns .lbl { font-size: 14px; }
   .tbtns .lbl small { display: block; color: var(--muted); font-size: 12px; }
   .seg { display: flex; background: #10131a; border: 1px solid var(--line); border-radius: 12px; padding: 3px; gap: 3px; }
@@ -107,16 +108,15 @@
 <body>
 <div class="gate card" id="gate" hidden>
   <h2>Open dashboard</h2>
-  <p class="hint">Use the link the program shows in the terminal, or enter the code below
-    (the part after <b>?k=</b>).</p>
-  <input id="gateIn" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="code">
+  <p class="hint">Scan the QR code in the app, or enter the access code (the part after <b>?k=</b>).</p>
+  <input id="gateIn" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Access code">
   <button class="primary" id="gateBtn">Open</button>
 </div>
 
 <div class="wrap" id="app" hidden>
   <header>
     <h1>LSC DJ Sync</h1>
-    <span class="pill" id="conn"><i></i><span>connecting…</span></span>
+    <span class="pill" id="conn"><i></i><span>Connecting…</span></span>
     <div class="bpm"><b id="bpm">--</b><span>BPM</span></div>
   </header>
 
@@ -124,7 +124,7 @@
 
   <div class="grid">
     <section class="card">
-      <h2>Now in the music</h2>
+      <h2>Music</h2>
       <div class="row"><span class="chip" id="mode">--</span><span class="fx" id="fx"></span></div>
       <div class="kv">
         <span>Key</span><b id="key">--</b>
@@ -136,24 +136,23 @@
     </section>
 
     <section class="card">
-      <h2>Timing (latency)</h2>
-      <div class="row"><div class="big"><span id="lat">--</span><small>ms</small></div></div>
-      <p class="hint">Play a track with a clear kick and watch the lamps (in calibration mode they only
-        flash white on the beat).</p>
+      <h2>Timing</h2>
+      <div class="row"><div class="big"><span id="lat">--</span><small>ms ahead of the beat</small></div></div>
+      <p class="hint">Play a track with a clear kick and compare the lamps with the kick.</p>
       <div class="tbtns">
-        <div class="lbl">Light comes <b>after</b> the kick<small>send earlier</small></div>
-        <button data-lat="10">+10</button><button data-lat="50">+50</button>
+        <div class="lbl">Light is late</div>
+        <button data-lat="10">+10 ms</button><button data-lat="50">+50 ms</button>
       </div>
       <div class="tbtns">
-        <div class="lbl">Light comes <b>before</b> the kick<small>send later</small></div>
-        <button data-lat="-10">−10</button><button data-lat="-50">−50</button>
+        <div class="lbl">Light is early</div>
+        <button data-lat="-10">−10 ms</button><button data-lat="-50">−50 ms</button>
       </div>
       <div class="toggle">
-        <div class="t">Calibration mode<small>only a white flash on every beat</small></div>
-        <button class="switch" id="calib" aria-pressed="false" aria-label="Calibration mode"></button>
+        <div class="t">Timing test<small>A white flash on every beat</small></div>
+        <button class="switch" id="calib" aria-pressed="false" aria-label="Timing test"></button>
       </div>
       <div class="field">
-        <label>Lamp control mode (pick the tightest one)</label>
+        <label>Control mode</label>
         <div class="seg" id="dp"></div>
       </div>
     </section>
@@ -165,26 +164,26 @@
         <div class="seg" id="style"></div>
       </div>
       <div class="field">
-        <label>Colours</label>
+        <label>Colour theme</label>
         <div class="themes" id="themes"></div>
       </div>
-      <div class="row" style="margin-top:10px"><button id="newColor">New colour</button></div>
+      <div class="row" style="margin-top:10px"><button id="newColor">Next colour</button></div>
       <div class="field">
-        <label>Maximum brightness: <b id="maxv">100%</b></label>
+        <label>Maximum brightness <b id="maxv" style="float:right">100%</b></label>
         <input type="range" id="maxb" min="5" max="100" step="5" value="100">
       </div>
       <div class="toggle">
-        <div class="t">Normal light<small>pause the show (warm light); the analysis keeps running</small></div>
-        <button class="switch" id="pause" aria-pressed="false" aria-label="Normal light"></button>
+        <div class="t">Pause effects<small>Steady warm light. The music analysis keeps running.</small></div>
+        <button class="switch" id="pause" aria-pressed="false" aria-label="Pause effects"></button>
       </div>
     </section>
 
     <section class="card">
-      <h2>What happened</h2>
-      <ul class="log" id="log"><li><span class="hint">Nothing yet…</span></li></ul>
+      <h2>Event log</h2>
+      <ul class="log" id="log"><li><span class="hint">No events yet.</span></li></ul>
     </section>
   </div>
-  <footer id="foot">LSC DJ Sync __VERSION__</footer>
+  <footer id="foot">LSC DJ Sync · Version __VERSION__</footer>
 </div>
 <div class="toast" id="toast"></div>
 
@@ -192,6 +191,30 @@
 "use strict";
 const THEMES = __THEMES__, STYLES = __STYLES__, DP_MODES = __DP_MODES__;
 const $ = (id) => document.getElementById(id);
+function cap(v) { return String(v).charAt(0).toUpperCase() + String(v).slice(1); }
+function plural(n, word) { return `${n} ${word}${n === 1 ? "" : "s"}`; }
+const LEVEL_TEXT = { LOW: "Low", MID: "Mid", HIGH: "High" };
+const FX_TEXT = { "flash on the beat": "White flash on every beat", "silence before drop": "Dark before the drop",
+  "silence": "Silence", "ambient": "Calm light", "ambient (vocals)": "Calm light, follows the vocals",
+  "groove without bass": "Bass is out", "LOW-PASS": "Low-pass filter", "DROP: impact": "Impact",
+  "calibrating": "Timing test" };
+// the show's internal labels ("groove HIGH: wave", "effect: roll", ...) as short, readable text
+function fxText(fx) {
+  if (!fx) return "";
+  if (FX_TEXT[fx]) return FX_TEXT[fx];
+  let m = / -> (countdown|swell)$/.exec(fx);
+  if (m) return m[1] === "countdown" ? "Countdown to the drop" : "Final swell";
+  if ((m = /^effect: (.+)$/.exec(fx))) return `Effect: ${m[1]}`;
+  if ((m = /^(?:groove \w+|DROP): (.+)$/.exec(fx))) return `Pattern: ${m[1]}`;
+  return /^[a-z-]+$/.test(fx) ? `Pattern: ${fx}` : cap(fx);
+}
+// event log lines in sentence case, without an unknown key
+function evText(t) {
+  t = String(t || "").replace(/^DROP\b/, "Drop").replace(", key --", "")
+    .replace(/level (LOW|MID|HIGH)/, (_, l) => `level ${LEVEL_TEXT[l].toLowerCase()}`);
+  return FX_TEXT[t] || cap(t);
+}
+function modeText(s) { return s.mode === "calibrate" ? "Timing test" : (s.mode_name || s.mode || "--"); }
 const params = new URLSearchParams(location.search);
 let token = params.get("k") || localStorage.getItem("lscdj_token") || "";
 let es = null, last = null, lastMsg = 0, lastBeatNo = -1, lampCount = -1;
@@ -215,7 +238,7 @@ function buildStatic() {
     el.innerHTML = "";
     for (const o of opts) {
       const b = document.createElement("button");
-      b.textContent = o; b.dataset.v = o; b.setAttribute("aria-pressed", "false");
+      b.textContent = o.charAt(0).toUpperCase() + o.slice(1); b.dataset.v = o; b.setAttribute("aria-pressed", "false");
       b.onclick = () => send({ [key]: o });
       el.appendChild(b);
     }
@@ -226,7 +249,7 @@ function buildStatic() {
   for (const [name, hues] of Object.entries(THEMES)) {
     const b = document.createElement("button");
     b.className = "theme"; b.dataset.v = name; b.setAttribute("aria-pressed", "false");
-    b.innerHTML = `<div class="sw" style="background:${themeSwatch(hues)}"></div>${name}`;
+    b.innerHTML = `<div class="sw" style="background:${themeSwatch(hues)}"></div>${name.charAt(0).toUpperCase() + name.slice(1)}`;
     b.onclick = () => send({ theme: name });
     th.appendChild(b);
   }
@@ -249,7 +272,7 @@ async function send(cmd, okMsg = "Saved") {
     const j = await r.json().catch(() => ({}));
     if (!r.ok) { toast(j.error || `Error ${r.status}`); if (r.status === 403) showGate(); return; }
     if (okMsg) toast(okMsg);
-  } catch (e) { toast("No connection to the program"); }
+  } catch (e) { toast("No connection to LSC DJ Sync"); }
 }
 
 function setPressed(container, value) {
@@ -282,7 +305,7 @@ function renderLamps(lamps) {
     const dot = el.querySelector(".lname i"), txt = el.querySelector(".lname span");
     dot.className = l.ok ? "" : "bad";
     const rtt = l.rtt != null ? ` · ${l.rtt} ms` : "";
-    txt.textContent = (l.name || `lamp ${i + 1}`) + (l.ok ? rtt : "");
+    txt.textContent = (l.name || `Lamp ${i + 1}`) + (l.ok ? rtt : "");
     el.title = l.ok ? `${l.name}${rtt}${l.rate != null ? ` · ${l.rate}/s` : ""}` : `${l.name}: ${l.err || "not connected"}`;
   });
 }
@@ -291,10 +314,10 @@ function render(s) {
   last = s;
   $("bpm").textContent = s.bpm ? s.bpm.toFixed(1) : "--";
   const mode = $("mode");
-  mode.textContent = s.mode_name || s.mode; mode.className = `chip m-${s.mode}`;
-  $("fx").textContent = s.fx || "";
+  mode.textContent = modeText(s); mode.className = `chip m-${s.mode}`;
+  $("fx").textContent = fxText(s.fx);
   $("key").textContent = s.key || "--";
-  $("level").textContent = s.level || "--";
+  $("level").textContent = LEVEL_TEXT[s.level] || s.level || "--";
   $("energy").style.width = `${Math.round(100 * Math.max(0, Math.min(1, s.energy)))}%`;
   const dots = $("beats").children;
   for (let i = 0; i < 4; i++) dots[i].classList.toggle("on", i === s.beat_in_bar && s.bpm > 0);
@@ -320,11 +343,11 @@ function render(s) {
   const sig = ev.map((e) => e.t + e.text).join("|");
   if (log.dataset.sig !== sig) {
     log.dataset.sig = sig;
-    log.innerHTML = ev.length ? "" : `<li><span class="hint">Nothing yet…</span></li>`;
+    log.innerHTML = ev.length ? "" : `<li><span class="hint">No events yet.</span></li>`;
     for (const e of ev) {
       const li = document.createElement("li");
       const tm = document.createElement("time"); tm.textContent = mmss(e.t);
-      const sp = document.createElement("span"); sp.className = `k-${e.kind}`; sp.textContent = e.text;
+      const sp = document.createElement("span"); sp.className = `k-${e.kind}`; sp.textContent = evText(e.text);
       li.append(tm, sp); log.appendChild(li);
     }
   }
@@ -332,7 +355,7 @@ function render(s) {
   document.documentElement.style.setProperty("--accent", acc === "#000000" ? "#7c8cff" : acc);
   const bits = [`LSC DJ Sync ${s.version || ""}`];
   if (s.rbx) bits.push("rekordbox linked");
-  if (s.errors) bits.push(`${s.errors} error(s) caught, see lsc_dj.log`);
+  if (s.errors) bits.push(`${plural(s.errors, "error")} handled, see lsc_dj.log`);
   $("foot").textContent = bits.join(" · ");
 }
 
@@ -343,17 +366,17 @@ function setConn(state, text) {
 function connect() {
   if (es) es.close();
   es = new EventSource(`/api/stream?k=${encodeURIComponent(token)}`);
-  es.onopen = () => setConn("live", "live");
+  es.onopen = () => setConn("live", "Live");
   es.onmessage = (m) => {
     lastMsg = Date.now();
     try {
       const s = JSON.parse(m.data);
-      if (s.stopped) { setConn("dead", "show stopped"); lastMsg = 0; return; }
+      if (s.stopped) { setConn("dead", "Show stopped"); lastMsg = 0; return; }
       render(s);
     } catch (e) { }
   };
   es.onerror = async () => {
-    setConn("dead", "connection lost…");
+    setConn("dead", "Connection lost…");
     try { const r = await fetch(`/api/state?k=${encodeURIComponent(token)}`); if (r.status === 403) showGate(); }
     catch (e) { }
   };
@@ -372,7 +395,7 @@ function start() {
 
 $("gateBtn").onclick = () => { token = $("gateIn").value.trim(); if (token) start(); };
 $("gateIn").onkeydown = (e) => { if (e.key === "Enter") $("gateBtn").click(); };
-setInterval(() => { if (lastMsg && Date.now() - lastMsg > 3000) setConn("dead", "no data"); }, 1000);
+setInterval(() => { if (lastMsg && Date.now() - lastMsg > 3000) setConn("dead", "No data"); }, 1000);
 if (token) start(); else showGate();
 </script>
 </body>
