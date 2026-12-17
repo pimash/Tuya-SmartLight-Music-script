@@ -17,7 +17,7 @@
 - Lamps page: rename lamps, change IP addresses and delays, switch lamps off, change the order, and test them
   (colours, response time, speed) with the results in a table.
 - `install.bat` installs the Python packages.
-- 20 new tests for the app (100 in total).
+- 21 new tests for the app (101 in total).
 
 **Changed**
 - The README is rewritten as one story: what it is, what you need, how it works, and step by step from
