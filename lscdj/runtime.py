@@ -1,4 +1,4 @@
-"""Gedeelde looptijd-zaken: stopsignaal voor alle threads, logboek en timer-precisie (Windows)."""
+"""Shared runtime state: stop signal for all threads, log file and timer precision (Windows)."""
 import os
 import threading
 import time
@@ -10,7 +10,7 @@ _log_on = True
 
 
 def running():
-    """True zolang het programma moet doorlopen (alle threads kijken hiernaar)."""
+    """True as long as the program should keep running (all threads check this)."""
     return not _stop.is_set()
 
 
@@ -19,7 +19,7 @@ def stop():
 
 
 def reset():
-    """Opnieuw starten (voor tests of een tweede show in hetzelfde proces)."""
+    """Start again (for tests or a second show in the same process)."""
     _stop.clear()
 
 
@@ -29,7 +29,7 @@ def set_logging(on):
 
 
 def log(msg):
-    """Schrijf een regel naar lsc_dj.log (tijd + bericht). Faalt nooit."""
+    """Write a line to lsc_dj.log (time + message). Never fails."""
     global _log_f
     if not _log_on:
         return
@@ -43,10 +43,10 @@ def log(msg):
 
 
 class PreciseTimers:
-    """Windows: zet de systeemtimer op 1 ms zolang de show loopt.
+    """Windows: set the system timer to 1 ms while the show runs.
 
-    Standaard slaapt Windows in stappen van ~15,6 ms. Dan komt een beat-commando dat 3 ms moet wachten
-    pas 15 ms later bij de lamp, en dat wisselt per beat (jitter). Met 1 ms vallen de beats strakker.
+    By default Windows sleeps in steps of ~15.6 ms. A beat command that should wait 3 ms then reaches
+    the lamp 15 ms late, and that varies per beat (jitter). With 1 ms the beats land tighter.
     """
 
     def __init__(self):

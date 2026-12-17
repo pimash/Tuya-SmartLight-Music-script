@@ -1,8 +1,8 @@
-"""Live dashboard in de browser (ook op je telefoon): lampen live zien, timing afstellen, instellingen.
+"""Live dashboard in the browser (also on your phone): see the lamps live, tune the timing, settings.
 
-Alleen de standaardbibliotheek: een kleine webserver met Server-Sent Events. Wijzigingen gaan via een
-wachtrij naar de hoofdlus, zodat de lichtshow zelf nooit door de webserver gestoord wordt.
-Elke vraag aan /api moet de geheime sleutel (?k=...) uit de link bevatten.
+Standard library only: a small web server with Server-Sent Events. Changes go through a queue to the
+main loop, so the light show itself is never disturbed by the web server.
+Every request to /api must carry the secret key (?k=...) from the link.
 """
 import hmac
 import json
@@ -16,7 +16,7 @@ from urllib.parse import parse_qs, urlparse
 
 from . import __version__, runtime
 from .lamps import DP_MODES
-from .show import STIJLEN, THEMAS
+from .show import STYLES, THEMES
 
 WEB_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "web")
 MAX_HZ = 15.0
@@ -47,38 +47,38 @@ def _choice(options):
 COMMANDS = {
     "latency_delta": _num(-100, 100),
     "latency_ms": _num(0, 425),
-    "stijl": _choice(STIJLEN),
-    "thema": _choice(tuple(THEMAS)),
-    "max_helderheid": _num(0.05, 1.0),
-    "kalibreer": _bool,
-    "pauze": _bool,
-    "nieuwe_kleur": _bool,
+    "style": _choice(STYLES),
+    "theme": _choice(tuple(THEMES)),
+    "max_brightness": _num(0.05, 1.0),
+    "calibrate": _bool,
+    "pause": _bool,
+    "new_colour": _bool,
     "dp": _choice(DP_MODES),
 }
 
 
 def validate(cmd):
-    """Alleen bekende instellingen met geldige waarden; anders ValueError."""
+    """Only known settings with valid values; ValueError otherwise."""
     if not isinstance(cmd, dict) or not cmd:
-        raise ValueError("leeg verzoek")
+        raise ValueError("empty request")
     out = {}
     for k, v in cmd.items():
         if k not in COMMANDS:
-            raise ValueError(f"onbekende instelling: {k}")
+            raise ValueError(f"unknown setting: {k}")
         try:
             out[k] = COMMANDS[k](v)
         except ValueError:
-            raise ValueError(f"ongeldige waarde voor {k}") from None
+            raise ValueError(f"invalid value for {k}") from None
     return out
 
 
 def lan_ips():
-    """IP-adres(sen) van deze pc in het thuisnetwerk (om het dashboard op je telefoon te openen)."""
+    """IP address(es) of this PC in the home network (to open the dashboard on your phone)."""
     ips = []
     try:
         s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         try:
-            s.connect(("10.254.254.254", 1))        # stuurt niets; kiest alleen de juiste netwerkkaart
+            s.connect(("10.254.254.254", 1))        # sends nothing; only picks the right network adapter
             ip = s.getsockname()[0]
         finally:
             s.close()
@@ -108,13 +108,13 @@ class Dashboard:
         self.clients = 0
         with open(os.path.join(WEB_DIR, "dashboard.html"), encoding="utf-8") as f:
             page = f.read()
-        page = (page.replace("__THEMAS__", json.dumps(THEMAS))
-                    .replace("__STIJLEN__", json.dumps(list(STIJLEN)))
+        page = (page.replace("__THEMES__", json.dumps(THEMES))
+                    .replace("__STYLES__", json.dumps(list(STYLES)))
                     .replace("__DP_MODES__", json.dumps(list(DP_MODES)))
                     .replace("__VERSION__", __version__))
         self.page = page.encode("utf-8")
 
-    # ---- hoofdlus-kant ----
+    # ---- main loop side ----
     def start(self):
         self.httpd = ThreadingHTTPServer((self.host, self.port), _make_handler(self))
         self.httpd.daemon_threads = True
@@ -156,7 +156,7 @@ class Dashboard:
         lan = [f"http://{ip}:{self.port}{q}" for ip in lan_ips()]
         return f"http://localhost:{self.port}{q}", lan
 
-    # ---- webserver-kant ----
+    # ---- web server side ----
     def authorized(self, handler, qs):
         tok = (qs.get("k") or [""])[0] or handler.headers.get("X-Token", "")
         return bool(self.token) and hmac.compare_digest(tok.encode("utf-8"), self.token.encode("utf-8"))
@@ -173,7 +173,7 @@ def _make_handler(dash):
         server_version = "LSC-DJ-Sync"
         protocol_version = "HTTP/1.1"
 
-        def log_message(self, *args):          # geen regels in de terminal (statusregel blijft heel)
+        def log_message(self, *args):          # no lines in the terminal (keeps the status line intact)
             pass
 
         def _send(self, code, body=b"", ctype="application/json; charset=utf-8", extra=None):
@@ -201,29 +201,29 @@ def _make_handler(dash):
             if u.path == "/favicon.ico":
                 return self._send(204)
             if not u.path.startswith("/api/"):
-                return self._json(404, {"fout": "niet gevonden"})
+                return self._json(404, {"error": "not found"})
             if not dash.authorized(self, qs):
-                return self._json(403, {"fout": "verkeerde of ontbrekende sleutel"})
+                return self._json(403, {"error": "wrong or missing key"})
             if u.path == "/api/state":
                 return self._send(200, dash._snap)
             if u.path == "/api/stream":
                 return self._stream()
-            return self._json(404, {"fout": "niet gevonden"})
+            return self._json(404, {"error": "not found"})
 
         def do_POST(self):
             u = urlparse(self.path)
             qs = parse_qs(u.query)
             if u.path != "/api/set":
-                return self._json(404, {"fout": "niet gevonden"})
+                return self._json(404, {"error": "not found"})
             if not dash.authorized(self, qs):
-                return self._json(403, {"fout": "verkeerde of ontbrekende sleutel"})
+                return self._json(403, {"error": "wrong or missing key"})
             try:
                 n = int(self.headers.get("Content-Length") or 0)
                 if n <= 0 or n > 4096:
-                    raise ValueError("verzoek te groot of leeg")
+                    raise ValueError("request too large or empty")
                 cmd = validate(json.loads(self.rfile.read(n).decode("utf-8")))
             except (ValueError, UnicodeDecodeError) as e:
-                return self._json(400, {"fout": str(e) or "ongeldig verzoek"})
+                return self._json(400, {"error": str(e) or "invalid request"})
             dash.commands.put(cmd)
             return self._json(200, {"ok": True})
 
@@ -234,7 +234,8 @@ def _make_handler(dash):
             self.send_header("Connection", "keep-alive")
             self.send_header("X-Accel-Buffering", "no")
             self.end_headers()
-            dash.clients += 1
+            with dash._cond:
+                dash.clients += 1
             ver = -1
             last_send = 0.0
             try:
@@ -243,7 +244,7 @@ def _make_handler(dash):
                 while runtime.running():
                     nv, data = dash.wait_snapshot(ver, 10.0)
                     if nv == ver:
-                        self.wfile.write(b": ping\n\n")          # verbinding openhouden
+                        self.wfile.write(b": ping\n\n")          # keep the connection open
                         self.wfile.flush()
                         continue
                     wait = 1.0 / MAX_HZ - (time.monotonic() - last_send)
@@ -257,14 +258,15 @@ def _make_handler(dash):
             except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError, OSError):
                 pass
             finally:
-                dash.clients -= 1
+                with dash._cond:
+                    dash.clients -= 1
                 self.close_connection = True
 
     return Handler
 
 
 def print_qr(url):
-    """QR-code in de terminal (alleen als het pakket 'qrcode' geïnstalleerd is)."""
+    """QR code in the terminal (only when the 'qrcode' package is installed)."""
     try:
         import qrcode
     except ImportError:

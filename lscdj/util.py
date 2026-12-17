@@ -1,4 +1,4 @@
-"""Kleine hulpfuncties die door meerdere onderdelen gebruikt worden."""
+"""Small helper functions used by several parts."""
 import colorsys
 
 
@@ -12,7 +12,7 @@ def lerp_hue(h1, h2, f):
 
 
 def hsv_to_rgb8(hsv):
-    """(tint 0-360, verzadiging 0-1, helderheid 0-1) -> (r, g, b) in 0-255."""
+    """(hue 0-360, saturation 0-1, brightness 0-1) -> (r, g, b) in 0-255."""
     r, g, b = colorsys.hsv_to_rgb((hsv[0] % 360.0) / 360.0, clip(hsv[1]), clip(hsv[2]))
     return int(r * 255 + 0.5), int(g * 255 + 0.5), int(b * 255 + 0.5)
 

@@ -1,7 +1,7 @@
-"""Muziek-analyse: beats, tempo, maat/frase, toonsoort, buildups, breakdowns en drops.
+"""Music analysis: beats, tempo, bar/phrase position, key, buildups, breakdowns and drops.
 
-Alles wordt live uit blokjes audio van 512 samples (11,6 ms) gehaald. `Analyzer.process` doet per blok
-een vaste reeks stappen; elke stap is een eigen methode, zodat je ze los kunt lezen en testen.
+Everything is derived live from blocks of 512 samples (11.6 ms). `Analyzer.process` runs a fixed
+sequence of steps per block; each step is its own method so it can be read and tested on its own.
 """
 import math
 from collections import deque
@@ -16,7 +16,7 @@ NOTES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"]
 
 
 def steady_up(series, win, steps, thr):
-    """True als de gemiddelden van opeenvolgende vensters (nieuwste laatst) steeds met > thr stijgen."""
+    """True if the means of consecutive windows (newest last) keep rising by more than thr."""
     a = np.asarray(series)
     if len(a) < (steps + 1) * win:
         return False
@@ -38,10 +38,10 @@ def _key_matrix():
 
 
 class BeatClock:
-    """Tempo-klok die op de gedetecteerde kicks wordt bijgestuurd (zoals een PLL).
+    """Tempo clock that is nudged by the detected kicks (like a PLL).
 
-    De lampen krijgen hun 'tick' iets vóór de verwachte beat (lead), zodat de
-    vertraging van wifi + lamp wordt opgevangen en het licht echt OP de beat valt.
+    The lamps get their 'tick' slightly before the expected beat (lead), so the
+    wifi + bulb delay is absorbed and the light really lands ON the beat.
     """
 
     def __init__(self):
@@ -65,8 +65,8 @@ class BeatClock:
             self.miss = 0
             self.miss_t = []
         else:
-            # afwijkende kick: alleen opnieuw synchroniseren als de laatste 3 afwijkers onderling
-            # op één beat-raster liggen (anders zijn het losse tikken, bv. een hi-hat of snare)
+            # off-grid kick: only resync if the last 3 outliers sit on one beat grid among themselves
+            # (otherwise they are stray hits, e.g. a hi-hat or snare)
             self.miss_t = (self.miss_t + [t])[-3:]
             self.miss = len(self.miss_t)
             if len(self.miss_t) == 3:
@@ -75,7 +75,7 @@ class BeatClock:
                     self.next_t, self.last_fired, self.miss, self.miss_t = t + self.period, t, 0, []
 
     def hard_sync(self, t):
-        """Zet de klok op deze kick (bijv. bij de drop of als de kick terugkomt)."""
+        """Snap the clock to this kick (e.g. at the drop or when the kick comes back)."""
         if self.period is None:
             return
         self.beat_no += 1
@@ -98,7 +98,7 @@ class BeatClock:
 
 
 class _Frame:
-    """Waarden van één audioblok die door de analysestappen gedeeld worden."""
+    """Values of one audio block that are shared between the analysis steps."""
     __slots__ = ("t", "dt", "prev_last_beat", "rms", "spec", "eb", "em", "eh", "fb", "fh", "silent",
                  "long_silence", "beat", "onset", "drop", "gap", "drop_cancel", "tick", "downbeat",
                  "phrase_start", "section", "kick_return")
@@ -126,23 +126,23 @@ class Analyzer:
         self.h_bass = deque(maxlen=n(8))
         self.h_high = deque(maxlen=n(8))  # dB
         self.h_rms = deque(maxlen=n(3))
-        self.h_bright = deque(maxlen=n(8))  # helderheid: hoog t.o.v. laag, in dB
+        self.h_bright = deque(maxlen=n(8))  # brightness: highs relative to lows, in dB
         self.long_bright = None
-        self.long_hf = None      # referentie: hoge tonen in dB (voor low-pass)
+        self.long_hf = None      # reference: high frequencies in dB (for the low-pass detector)
         self.lp_since = None
         self.long_fill = None
         self.long_rms = None
         self.n_ref = 0
-        self.lp = 0.0      # hoeveel low-pass filter (0..1)
-        self.kick_str = deque(maxlen=32)   # (tijd, sterkte) per kick
-        self.grid_str = deque(maxlen=8)    # sterkte van kicks op de verwachte beat
-        self.fb_hist = deque(maxlen=int(5.0 * self.fps))   # bas-flux per frame (voor fasecontrole)
+        self.lp = 0.0      # how much low-pass filter (0..1)
+        self.kick_str = deque(maxlen=32)   # (time, strength) per kick
+        self.grid_str = deque(maxlen=8)    # strength of kicks on the expected beat
+        self.fb_hist = deque(maxlen=int(5.0 * self.fps))   # bass flux per frame (for the phase check)
         self.phase_chk = 0.0
         self.last_kr = -99.0
         self.last_grid_t = -99.0
         self.prev_amp_b = 0.0
         self.phase_votes = 0
-        self.kick_peaks = deque(maxlen=16) # piek-basniveau per afgeronde kick
+        self.kick_peaks = deque(maxlen=16) # peak bass level per completed kick
         self.cur_kick_t = None
         self.prev_kick_t = None
         self.cur_peak = 0.0
@@ -152,7 +152,7 @@ class Analyzer:
         self.lowbass_since = None
         self.drop_kind = ""
         self.lowbass_len = 0.0
-        self.echo = 0.0    # hoeveel echo/reverb (0..1)
+        self.echo = 0.0    # how much echo/reverb (0..1)
         self.onsets = deque()
         self.beats = deque(maxlen=24)
         self.clock = BeatClock()
@@ -187,7 +187,7 @@ class Analyzer:
         self.tempo_locked = False
         self.last_tempo_scores = None
 
-        # --- muzikale context (groove, energie, zang, toonsoort, maten/frases) ---
+        # --- musical context (groove, energy, vocals, key, bars/phrases) ---
         self.m_voc = (f >= 200) & (f < 3500)
         self.groove = 0.0
         self.grooving = False
@@ -197,7 +197,7 @@ class Analyzer:
         self.hf_share = 0.0
         self.rms_s = 0.0
         self.rms_peak = 1e-6
-        # toonsoort via chroma (langere FFT voor genoeg frequentie-resolutie)
+        # key via chroma (longer FFT for enough frequency resolution)
         self.buf8 = np.zeros(8192, np.float32)
         self.win8 = np.hanning(8192).astype(np.float32)
         f8 = np.fft.rfftfreq(8192, 1.0 / sr)
@@ -216,7 +216,7 @@ class Analyzer:
         self.key_hue_t = None
         self.key_hue = None
         self.pitch_off = 0.0
-        # maat- en frasetracking
+        # bar and phrase tracking
         self.phase = 0
         self.bar_pos = 0
         self.bar_acc = np.zeros(4)
@@ -226,7 +226,7 @@ class Analyzer:
         self.kick_times = deque(maxlen=12)
         self.run_anchored = False
         self.run_gap = 0.0
-        # sectiewissels (timbre-verandering)
+        # section changes (timbre change)
         edges = np.geomspace(60, 12000, 13)
         self.nb_idx = [(f >= edges[i]) & (f < edges[i + 1]) for i in range(12)]
         self.sec_hist = deque(maxlen=65)
@@ -236,7 +236,7 @@ class Analyzer:
         self.dbg = None
         self.bu_evidence = -99.0
 
-    # ------------------------------------------------------------------ hulp
+    # ------------------------------------------------------------------ helpers
     def key_name(self):
         if self.key_idx is None:
             return "--"
@@ -265,12 +265,12 @@ class Analyzer:
         if self.key_cand_n >= 3 and rb > 0.45 and (cur is None or (i != cur and rb - float(r[cur]) > 0.04)):
             self.key_idx = i
             tonic, minor = i % 12, i >= 12
-            maj = (tonic + 3) % 12 if minor else tonic    # relatieve majeur: zelfde kleur
+            maj = (tonic + 3) % 12 if minor else tonic    # relative major: same colour
             self.ton_major = maj
-            self.key_hue_t = ((maj * 7) % 12) * 30.0    # kwintencirkel -> kleurencirkel
+            self.key_hue_t = ((maj * 7) % 12) * 30.0    # circle of fifths -> colour wheel
 
     def _regular_chain(self):
-        """Laatste kicks die op regelmatige afstand van elkaar liggen (oudste eerst)."""
+        """The latest kicks that are evenly spaced (oldest first)."""
         kt = list(self.kick_times)
         ch = [kt[-1]]
         prev_iv = None
@@ -285,7 +285,7 @@ class Analyzer:
         return ch[::-1]
 
     def _anchor(self, t, n_back=0):
-        """Deze kick is beat n_back+1 van een maat; de kick n_back beats eerder was maat 1."""
+        """This kick is beat n_back+1 of a bar; the kick n_back beats earlier was beat 1."""
         self.clock.hard_sync(t)
         self.phase = (self.clock.beat_no - n_back) % 4
         self.bar_pos = (n_back // 4) % self.phrase
@@ -307,16 +307,16 @@ class Analyzer:
         d = d[(d > 0.25) & (d < 6.0)]
         if len(d) < 8:
             return None
-        P = 60.0 / self._BPM_GRID                                   # kandidaat-periodes
+        P = 60.0 / self._BPM_GRID                                   # candidate periods
         ph = (d[None, :] / P[:, None]) % 1.0
-        dev = np.minimum(ph, 1.0 - ph) * P[:, None]                 # afwijking in seconden
+        dev = np.minimum(ph, 1.0 - ph) * P[:, None]                 # deviation in seconds
         score = np.exp(-(dev / 0.012) ** 2).sum(axis=1)
         self.last_tempo_scores = score.copy()
-        # voorkeur voor het tempo van de laatste minuten (een DJ verandert het tempo geleidelijk),
-        # en extra wantrouwen voor 'verkeerde' rasters als 4/3, 3/4, 3/2, 2/3 daarvan
+        # prefer the tempo of the last few minutes (a DJ changes tempo gradually), and distrust
+        # 'wrong' grids such as 4/3, 3/4, 3/2 and 2/3 of it
         anchor = self.tempo_anchor
         lr = np.log2(self._BPM_GRID / anchor)
-        # zolang het tempo nog niet vastligt: brede voorkeur (alleen tegen half/dubbel tempo)
+        # while the tempo is not locked yet: a broad preference (only against half/double tempo)
         prior = 0.3 + 0.7 * np.exp(-0.5 * (lr / (0.12 if self.tempo_locked else 0.45)) ** 2)
         for ratio in (4 / 3, 3 / 4, 3 / 2, 2 / 3):
             prior = prior * (1.0 - 0.6 * np.exp(-0.5 * ((lr - np.log2(ratio)) / 0.03) ** 2))
@@ -326,7 +326,7 @@ class Analyzer:
         k = int(np.argmax(score))
         if score[k] < 4.0:
             return None
-        if 0 < k < len(score) - 1:                                  # parabolische verfijning
+        if 0 < k < len(score) - 1:                                  # parabolic refinement
             y0, y1, y2 = score[k - 1], score[k], score[k + 1]
             den = y0 - 2 * y1 + y2
             off = 0.5 * (y0 - y2) / den if den < 0 else 0.0
@@ -334,8 +334,8 @@ class Analyzer:
         return float(self._BPM_GRID[k])
 
     def _phase_check(self, t, dt):
-        """Liggen de beat-tikken op de sterkste bas-puls? Zo niet (bv. vastgeklikt op de baslijn
-        tussen de kicks), schuif de klok naar de positie waar de bas-puls het sterkst is."""
+        """Do the beat ticks sit on the strongest bass pulse? If not (e.g. locked onto the bassline
+        between the kicks), shift the clock to where the bass pulse is strongest."""
         P = self.clock.period
         h = np.asarray(self.fb_hist)
         nb = 8
@@ -355,19 +355,19 @@ class Analyzer:
         if abs(o) <= 0.08 * P:
             self.phase_votes = 0
             if abs(o) > 0.01:
-                self.clock.next_t += 0.3 * o            # kleine bijsturing
+                self.clock.next_t += 0.3 * o            # small correction
         elif sc[jb] > 1.3 * sc[j0] + 1e-9:
             self.phase_votes += 1
-            if self.phase_votes >= 2:                   # 2x achter elkaar: klok verschuiven
+            if self.phase_votes >= 2:                   # twice in a row: shift the clock
                 self.clock.next_t += o
                 self.clock.last_fired += o
                 self.phase_votes = 0
         else:
             self.phase_votes = 0
 
-    # ------------------------------------------------------------------ per blok
+    # ------------------------------------------------------------------ per block
     def process(self, x):
-        """Verwerk één audioblok en geef een overzicht (dict) van wat er nu in de muziek gebeurt."""
+        """Process one audio block and return a dict describing what is happening in the music now."""
         f = _Frame()
         self.t += len(x) / self.sr
         self.frame += 1
@@ -392,7 +392,7 @@ class Analyzer:
         return self._event(f)
 
     def _spectrum(self, f, x):
-        """Spectrum (2048-punts FFT) en spectrale flux in de bas en in de hoge tonen."""
+        """Spectrum (2048-point FFT) and spectral flux in the bass and in the highs."""
         self.buf8 = np.roll(self.buf8, -len(x))
         self.buf8[-len(x):] = x
         if len(x) >= self.nfft:
@@ -424,22 +424,22 @@ class Analyzer:
         f.long_silence = self.silent_since is not None and t - self.silent_since > 1.0
 
     def _levels(self, f):
-        """Langzame referentieniveaus van de bas (voor breakdowns en drops) en piekniveaus."""
+        """Slow reference levels of the bass (for breakdowns and drops) and peak levels."""
         eb = f.eb
         if not f.silent:
             if self.long_bass is None:
                 self.long_bass = eb
             else:
                 self.long_bass += (eb - self.long_bass) / (20.0 * self.fps)
-            # basniveau van de GROOVE: volgt alleen als de bas er is; zakt in een breakdown
-            # nauwelijks weg (anders lijkt na 20 s stilte elk bas-tikje 'hard terug')
+            # bass level of the GROOVE: only follows while the bass is there; barely sinks in a
+            # breakdown (otherwise after 20 s without bass every little bass hit looks like 'back hard')
             if self.groove_bass is None:
                 self.groove_bass = eb
             elif eb > 0.4 * self.groove_bass:
                 self.groove_bass += (eb - self.groove_bass) / (20.0 * self.fps)
             else:
                 self.groove_bass *= math.exp(-1.0 / (240.0 * self.fps))
-            # begin van de set (intro zonder bas): niet op een veel te laag niveau blijven hangen
+            # start of the set (intro without bass): don't get stuck on a far too low level
             self.gb_tick += 1
             if self.gb_tick % 16 == 0 and len(self.h_bass) >= int(4 * self.fps):
                 rec = float(np.mean(list(self.h_bass)[-int(4 * self.fps):]))
@@ -450,10 +450,10 @@ class Analyzer:
         self.pk_h = max(f.eh, self.pk_h * 0.998)
 
     def _detect_kick(self, f):
-        """Kick = bas-flux boven een adaptieve drempel.
+        """Kick = bass flux above an adaptive threshold.
 
-        Zodra tempo en beat-positie bekend zijn: rond de verwachte beat volstaat een lagere drempel,
-        tussen de beats moet een tik zo sterk zijn als een echte kick (baslijn/hi-hat valt dan af).
+        Once tempo and beat position are known, a lower threshold is enough around the expected beat,
+        while between the beats a hit must be as strong as a real kick (so bassline/hi-hats drop out).
         """
         t, fb, eb, em, eh = f.t, f.fb, f.eb, f.em, f.eh
         beat = False
@@ -468,13 +468,13 @@ class Analyzer:
                 ref = float(np.median(self.grid_str))
                 cands = [c for c in (self.clock.next_t, self.clock.last_fired) if c is not None]
                 on_grid = min(abs(t - c) for c in cands) < 0.07
-                # tijdens een buildup (snare-roll/riser) mogen kicks tussen de beats wel: kick-roll
+                # during a buildup (snare roll/riser) kicks between the beats are allowed: kick roll
                 building = self.in_buildup or t - self.bu_evidence < 2.0
                 thr_eff = min(thr, 0.45 * ref) if on_grid else (thr if building else max(thr, 1.2 * ref))
             else:
                 on_grid = False
                 thr_eff = thr
-            # een tik tussen de beats blokkeert de verwachte kick niet
+            # a hit between the beats does not block the expected kick
             since_prev = (t - self.last_grid_t) if on_grid else (t - self.last_beat)
             refr = 0.5 * self.beat_period() if on_grid else 0.27
             if fb > thr_eff and enough_bass and bass_share > 0.04 and since_prev > refr:
@@ -488,7 +488,7 @@ class Analyzer:
         f.beat = beat
         self.flux_b.append(fb)
         amp_b = math.sqrt(eb)
-        self.fb_hist.append(max(0.0, amp_b - self.prev_amp_b))   # lineaire bas-toename: kick >> basnoot
+        self.fb_hist.append(max(0.0, amp_b - self.prev_amp_b))   # linear bass increase: kick >> bass note
         self.prev_amp_b = amp_b
         if (self.bpm and self.clock.period and self.clock.last_fired is not None and t - self.phase_chk > 0.5
                 and t - self.last_beat < 2.0 and len(self.grid_str) >= 3):
@@ -496,7 +496,7 @@ class Analyzer:
             self._phase_check(t, f.dt)
 
     def _detect_onset(self, f):
-        """Snare/hi-hat-tikken (flux in de hoge en middentonen)."""
+        """Snare/hi-hat hits (flux in the highs and mids)."""
         t = f.t
         onset = False
         if len(self.flux_h) > 20 and not f.silent:
@@ -511,9 +511,9 @@ class Analyzer:
             self.onsets.popleft()
 
     def _update_tempo(self, f):
-        """Tempo: voor elk kandidaat-tempo (75-180 BPM, stap 0,1) tellen hoeveel kick-paren van de laatste
-        8 s precies op dat raster vallen. Gemiste of extra kicks verstoren dit nauwelijks, en het is veel
-        nauwkeuriger dan losse afstanden (die afronden op de framegrootte van 11,6 ms)."""
+        """Tempo: for every candidate tempo (75-180 BPM, step 0.1) count how many kick pairs of the last
+        8 s fall exactly on that grid. Missed or extra kicks barely disturb this, and it is far more
+        precise than single intervals (which round to the 11.6 ms frame size)."""
         t = f.t
         if not (f.beat and len(self.beats) >= 6):
             return
@@ -530,8 +530,8 @@ class Analyzer:
             self.bpm = est if not self.bpm else self.bpm + 0.35 * (est - self.bpm)
             self.tempo_cand = None
         else:
-            # ander tempo: alleen als het raw duidelijk beter past dan het huidige,
-            # en dat een aantal keer achter elkaar (± 4 s). Een eerste tempo mag sneller.
+            # different tempo: only if it fits clearly better than the current one, several times
+            # in a row (about 4 s). A first tempo may be accepted faster.
             sc = self.last_tempo_scores
             ki = int(np.argmin(np.abs(self._BPM_GRID - est)))
             kc = int(np.argmin(np.abs(self._BPM_GRID - self.bpm)))
@@ -546,7 +546,7 @@ class Analyzer:
                 self.tempo_cand = (est, 1)
             else:
                 self.tempo_cand = None
-        # lange-termijn tempo (anker): volgt rustig; 'vast' na ±30 s stabiel tempo
+        # long-term tempo (anchor): follows slowly; 'locked' after about 30 s of stable tempo
         if self.bpm:
             self.tempo_anchor += 0.03 * (self.bpm - self.tempo_anchor)
             self.tempo_stable = self.tempo_stable + 1 if abs(self.bpm - self.tempo_anchor) / self.tempo_anchor < 0.02 else 0
@@ -554,7 +554,7 @@ class Analyzer:
                 self.tempo_locked = True
 
     def _track_kick_peak(self, f):
-        """Piek-basniveau per kick (voor de drop na een kick-roll)."""
+        """Peak bass level per kick (for the drop after a kick roll)."""
         if f.beat:
             if self.cur_kick_t is not None:
                 self.kick_peaks.append(self.cur_peak)
@@ -564,7 +564,7 @@ class Analyzer:
             self.cur_peak = max(self.cur_peak, f.eb)
 
     def _update_context(self, f):
-        """Muzikale context: groove (loopt de kick?), energie, zang/melodie."""
+        """Musical context: groove (is the kick running?), energy, vocals/melody."""
         t, dt, eb, em, eh = f.t, f.dt, f.eb, f.em, f.eh
         a_f = 1.0 - math.exp(-dt / 0.5)
         self.rms_s += (1.0 - math.exp(-dt / 0.3)) * (f.rms - self.rms_s)
@@ -587,7 +587,7 @@ class Analyzer:
         self.energy += (1.0 - math.exp(-dt / 1.5)) * (e_raw - self.energy)
 
     def _update_chroma(self, f):
-        """Toonsoort via chroma (8192-punts FFT, elke 4 blokken) en de huidige toon t.o.v. de toonsoort."""
+        """Key via chroma (8192-point FFT every 4 blocks) and the current pitch relative to the key."""
         dt = f.dt
         if self.frame % 4 == 0 and not f.silent:
             sp8 = np.abs(np.fft.rfft(self.buf8 * self.win8))[self.sel8]
@@ -622,7 +622,7 @@ class Analyzer:
                     self.pitch_off += (1.0 - math.exp(-4 * dt / 0.6)) * (kk * 6.0 - self.pitch_off)
 
     def _detect_novelty(self, f):
-        """Sectiewissel: de klankkleur verandert plots (nieuw element, filter, vaak een nieuw nummer)."""
+        """Section change: the timbre changes suddenly (new element, filter, often a new track)."""
         if self.frame % 4 == 0 and not f.silent:
             bv = np.array([10.0 * math.log10(float(np.mean(f.spec[m] ** 2)) + 1e-9) for m in self.nb_idx])
             self.sec_hist.append(bv)
@@ -643,46 +643,46 @@ class Analyzer:
         self.h_bright.append(bright)
 
     def _detect_dj_fx(self, f):
-        """DJ-effecten van de mixer (low-pass filter, echo) uit het geluid halen."""
+        """Detect DJ mixer effects (low-pass filter, echo) from the sound."""
         n = self.n
         t = f.t
         if not (self.frame % 4 == 0 and len(self.h_rms) > n(1) and not f.silent):
             return
         hr = np.asarray(self.h_rms)[-n(1):]
-        # opvulling: hoe stil wordt het tussen de kicks? Een echo/reverb van de mixer herhaalt de
-        # kick en vult de gaten in de BASband. Zang en pads vullen alleen de middentonen: telt niet.
+        # fill: how quiet does it get between the kicks? A mixer echo/reverb repeats the kick and
+        # fills the gaps in the BASS band. Vocals and pads only fill the mids, so they don't count.
         hbb = np.sqrt(np.asarray(self.h_bass)[-n(1):])
         fill = float(np.percentile(hbb, 10) / (np.percentile(hbb, 90) + 1e-9))
         br_short = float(np.mean(list(self.h_bright)[-n(0.5):]))
         self.n_ref += 1
-        fr = self.fps / 4  # metingen per seconde
+        fr = self.fps / 4  # measurements per second
         hf_short = 10 * math.log10(float(np.mean(10.0 ** (np.asarray(list(self.h_high)[-n(0.5):]) / 10.0))) + 1e-12)
         bass_short = float(np.mean(list(self.h_bass)[-n(0.5):]))
         if self.long_bright is None:
             self.long_bright, self.long_fill, self.long_rms = br_short, fill, f.rms
             self.long_hf = hf_short
         else:
-            # Referentie = 'droog' geluid. Alleen snel bijwerken als er géén effect lijkt te zijn,
-            # anders heel langzaam (1,5 min), zodat een lang effect niet 'normaal' gaat lijken.
+            # Reference = 'dry' sound. Only update quickly when there seems to be NO effect, otherwise
+            # very slowly (1.5 min), so that a long effect doesn't start to look 'normal'.
             warm = 1.0 / self.n_ref if self.n_ref < 3 * fr else 0.0
             neutral_b = abs(br_short - self.long_bright) < 5.0
             neutral_f = fill < 1.4 * self.long_fill + 0.02
             ab = max(warm, 1.0 / ((20.0 if neutral_b and not self.in_buildup else 90.0) * fr))
             af = max(warm, 1.0 / ((20.0 if neutral_f else 90.0) * fr))
             self.long_bright += ab * (br_short - self.long_bright)
-            # hoge-tonen-referentie: volgt rustig, staat stil zolang er een low-pass lijkt te zijn,
-            # maar geeft na 12 s toe (een nieuw nummer of nieuwe sectie is dan 'normaal')
+            # high-frequency reference: follows slowly, holds while a low-pass seems active, but gives
+            # in after 12 s (a new track or section is 'normal' by then)
             holding = self.lp > 0.35 and self.lp_since is not None and (t - self.lp_since) < 12.0
             ah = 1.0 / ((90.0 if holding else 12.0) * fr)
-            # tijdens een buildup stijgen de hoge tonen juist (riser): die horen niet in de referentie
+            # during a buildup the highs rise on purpose (riser): keep them out of the reference
             hf_ref_in = min(hf_short, self.long_hf) if (self.in_buildup or t - self.bu_evidence < 6.0) else hf_short
             self.long_hf += max(warm, ah) * (hf_ref_in - self.long_hf)
             self.long_fill += af * (fill - self.long_fill)
             self.long_rms += max(warm, 1.0 / (20.0 * fr)) * (float(hr.mean()) - self.long_rms)
         if self.n_ref > 2 * self.fps / 4:
             echo_raw = clip((fill - max(0.08, 2.0 * self.long_fill)) / 0.08)
-            # Een low-pass haalt de hoge tonen weg terwijl de bas blijft staan. Komt er juist bas bij
-            # (groove start) of gaat alles zachter (breakdown), dan is het geen filter.
+            # A low-pass removes the highs while the bass stays. If bass is added (groove starts) or
+            # everything gets quieter (breakdown), it is not a filter.
             bass_db = 10 * math.log10((bass_short + 1e-12) / (self.long_bass + 1e-12)) if self.long_bass else 0.0
             bass_ok = 1.0 if -6.0 < bass_db < 4.0 else 0.0
             lp_raw = (clip((self.long_hf - hf_short - 8.0) / 8.0) * bass_ok
@@ -696,7 +696,7 @@ class Analyzer:
                 self.lp_since = None
 
     def _update_buildup(self, f):
-        """Buildup-score: riser/high-pass sweep, snare-roll die versnelt, kick-roll; met hysterese."""
+        """Buildup score: riser/high-pass sweep, accelerating snare roll, kick roll; with hysteresis."""
         n = self.n
         t = f.t
         if self.frame % 4 == 0 and len(self.h_bass) >= n(4) and self.long_bass:
@@ -705,13 +705,13 @@ class Analyzer:
             self.bass_drop = clip((0.6 - ratio) / 0.45)
             hh = np.asarray(self.h_high)[-n(6):]
             xs = np.arange(len(hh)) / self.fps
-            slope = float(np.polyfit(xs, hh, 1)[0])  # dB per seconde
+            slope = float(np.polyfit(xs, hh, 1)[0])  # dB per second
             corr = abs(float(np.corrcoef(xs, hh)[0, 1])) if float(np.std(hh)) > 1e-6 else 0.0
-            # een echte riser stijgt gelijkmatig, is hoorbaar in de hoge tonen en blijft stijgen
+            # a real riser rises steadily, is audible in the highs and keeps rising
             hf_gate = clip((self.hf_share - 0.002) / 0.01)
             steady_hf = steady_up(self.h_high, n(1.5), 2, 0.8)
             rise = clip(slope / 1.0) * clip((corr - 0.5) / 0.4) * hf_gate * (1.0 if steady_hf else 0.3)
-            # high-pass sweep: het geluid wordt stap voor stap 'dunner'; een plotselinge sprong (bas valt weg) niet
+            # high-pass sweep: the sound gets 'thinner' step by step; a sudden jump (bass drops out) doesn't count
             if steady_up(self.h_bright, n(1.0), 3, 0.8):
                 hb2 = np.asarray(self.h_bright)[-n(4):]
                 b_slope = float(np.polyfit(np.arange(len(hb2)) / self.fps, hb2, 1)[0])
@@ -723,13 +723,13 @@ class Analyzer:
             if self.bass_drop > 0.4 and kicks < 3:
                 raw = 0.2 * self.bass_drop + 0.5 * rise + 0.3 * accel
             else:
-                # Kick loopt door: alleen buildup bij een kick-roll (kicks sneller dan de beat)
-                # plus een riser/snare-roll. Gewoon hi-hats die harder worden telt niet.
+                # Kick keeps running: only a buildup with a kick roll (kicks faster than the beat)
+                # plus a riser/snare roll. Hi-hats that just get louder don't count.
                 rk = [b for b in self.beats if b > t - 2]
-                # echo/delay herhaalt kicks ook sneller dan de beat: dat is geen roll
+                # echo/delay also repeats kicks faster than the beat: that is not a roll
                 roll = (len(rk) >= 4 and float(np.median(np.diff(rk))) < 0.8 * self.beat_period()
                         and (self.echo < 0.4 or accel > 0.6))
-                if roll and max(accel, rise) > 0.3:   # kicks sneller dan de beat + snare-roll/riser
+                if roll and max(accel, rise) > 0.3:   # kicks faster than the beat + snare roll/riser
                     self.roll_t = t
                     raw = 0.4 + 0.4 * max(accel, rise)
                 else:
@@ -739,7 +739,7 @@ class Analyzer:
                 self.bu_evidence = t
             self.score += 0.12 * (raw - self.score)
 
-        # Hysterese: pas buildup na 1 s boven 0.5, pas weg onder 0.3
+        # Hysteresis: buildup only after 1 s above 0.5, and only over below 0.3
         if self.in_buildup:
             if self.score < 0.3 or t - self.bu_evidence > 3.5:
                 self.in_buildup = False
@@ -750,23 +750,23 @@ class Analyzer:
         else:
             self.bu_since = None
 
-        # hoe lang is de bas al weg? (breakdown / bas eruit gedraaid)
+        # how long has the bass been gone? (breakdown / bass turned down on the EQ)
         if self.bass_drop > 0.6:
             if self.lowbass_since is None:
                 self.lowbass_since = t
         elif self.bass_drop < 0.3:
             if self.lowbass_since is not None:
-                self.low_ended = (t, t - self.lowbass_since)   # onthouden: de bas kwam net terug
+                self.low_ended = (t, t - self.lowbass_since)   # remember: the bass just came back
             self.lowbass_since = None
 
     def _update_state(self, f):
-        """Toestand (stilte/normaal/breakdown/buildup/drop), stilte vlak voor de drop, en de drop zelf."""
+        """State (silence/normal/breakdown/buildup/drop), the gap right before the drop, and the drop itself."""
         n = self.n
         t = f.t
         drop = gap = False
         drop_cancel = False
-        # Losse bas-klap in een breakdown (geen echte drop): als de bas binnen ~1 s weer weg is,
-        # wordt de drop ingetrokken. Dan blokkeert hij de echte drop daarna niet.
+        # A single bass hit in a breakdown (not a real drop): if the bass is gone again within ~1 s,
+        # the drop is withdrawn, so it doesn't block the real drop afterwards.
         if self.drop_undo is not None and self.state == "drop" and self.groove_bass:
             age = t - self.drop_start
             if age > 2.5:
@@ -785,7 +785,7 @@ class Analyzer:
         elif t < self.drop_until and (t < self.drop_start + 3.0 or self.bass_drop < 0.6):
             self.state = "drop"
         elif t < self.drop_until:
-            self.drop_until = t                     # bas weg: de drop is voorbij (niet later 'terugkomen')
+            self.drop_until = t                     # bass gone: the drop is over (don't 'come back' later)
             self.state = "breakdown" if self.bass_drop > 0.6 else "normal"
         elif self.in_buildup:
             self.state = "buildup"
@@ -796,7 +796,7 @@ class Analyzer:
         if self.state == "buildup":
             self.last_buildup = t
 
-        # Gat vlak voor de drop (riser stopt abrupt) -> blackout
+        # Gap right before the drop (riser stops abruptly) -> blackout
         if (self.state == "buildup" or t - self.last_buildup < 1.5) and len(self.h_rms) > n(1):
             hr = np.asarray(self.h_rms)
             if hr[-n(0.08):].mean() < 0.2 * hr.mean():
@@ -809,11 +809,11 @@ class Analyzer:
         f.drop, f.gap, f.drop_cancel = drop, gap, drop_cancel
 
     def _detect_drop(self, f):
-        """Drop: de bas komt hard terug. Drie manieren:
-          1. na een buildup (riser/filter) die net gestopt is
-          2. na een stuk zonder bas, ook als er geen buildup herkend is (breakdown, bas eruit gedraaid)
-          3. na een kick-roll: de eerste kick die duidelijk zwaarder is dan de roll-kicks
-        Twijfelgevallen worden 0,12 s tot een beat later bevestigd (pending_drop)."""
+        """Drop: the bass comes back hard. Three ways:
+          1. after a buildup (riser/filter) that just stopped
+          2. after a part without bass, even if no buildup was recognised (breakdown, bass EQ'd out)
+          3. after a kick roll: the first kick that is clearly heavier than the roll kicks
+        Doubtful cases are confirmed 0.12 s to one beat later (pending_drop)."""
         n = self.n
         t = f.t
         gb = self.groove_bass
@@ -823,27 +823,27 @@ class Analyzer:
         if self.lowbass_since is not None:
             low_len = t - self.lowbass_since
         elif t - self.low_ended[0] < 1.5:
-            low_len = self.low_ended[1]               # bas net terug: lengte van de pauze telt nog
+            low_len = self.low_ended[1]               # bass just back: the length of the pause still counts
         else:
             low_len = 0.0
         kind = ""
         if (t - self.last_buildup < 8.0 and short_b > 0.7 * gb
                 and short_b > 3.0 * before_b and before_b < 0.4 * gb):
-            kind = "buildup"                          # bas was echt weg en komt hard terug
+            kind = "buildup"                          # bass was really gone and comes back hard
         elif (before_b < 0.3 * gb and short_b > 0.6 * gb
                 and short_b > 3.0 * before_b):
             kind = "return"
         elif (self.in_buildup and t - self.roll_t < 2.5 and self.cur_kick_t is not None
                 and 0.04 < t - self.cur_kick_t < 0.1 and self.cur_peak > 0.5 * gb):
-            # tijdens een kick-roll: kijk 40-100 ms na elke kick (dan is de bas gemeten)
+            # during a kick roll: look 40-100 ms after every kick (by then the bass is measured)
             pk = list(self.kick_peaks)[-4:]
             gap_k = (self.cur_kick_t - self.prev_kick_t) if self.prev_kick_t is not None else 0.0
             per_k = self.beat_period()
 
-            # drop na een kick-roll alleen op de 1 van een maat aan een frase-grens (maat 1 of 5)
+            # a drop after a kick roll only on the 1 of a bar at a phrase boundary (bar 1 or 5)
             def bar_start(back):
                 if not self.run_anchored or self.clock.last_fired is None:
-                    return True                       # maat onbekend: niet tegenhouden
+                    return True                       # bar unknown: don't block
                 if abs(self.cur_kick_t - self.clock.last_fired + back * per_k) > 0.12:
                     return False
                 return ((self.clock.beat_no - back - self.phase) % 4 == 0
@@ -852,31 +852,31 @@ class Analyzer:
                 pk = []
                 gap_k = 0.0
             if len(pk) >= 3 and self.cur_peak > 1.6 * float(np.median(pk)):
-                kind = "buildup"                      # duidelijk zwaardere kick: dit is de drop
+                kind = "buildup"                      # clearly heavier kick: this is the drop
             elif gap_k > 1.5 * per_k:
-                kind = "buildup"                      # pauze en dan een kick: dit is de drop
+                kind = "buildup"                      # pause and then a kick: this is the drop
             elif gap_k > 0.85 * per_k:
-                kind = "buildup"                      # roll gestopt, kicks weer op de beat:
-                self.drop_nback = 1                   # de vorige kick was de 1
-        # een drop valt altijd op een beat: midden tussen twee beats is het geen drop
+                kind = "buildup"                      # roll stopped, kicks back on the beat:
+                self.drop_nback = 1                   # the previous kick was the 1
+        # a drop always lands on a beat: halfway between two beats it is not a drop
         if kind and self.bpm and self.clock.period and self.clock.last_fired is not None \
                 and len(self.grid_str) >= 3 and t - f.prev_last_beat < 4 * self.clock.period:
             P = self.clock.period
             near = min(abs(t - self.clock.last_fired), abs(t - (self.clock.next_t or 1e9)))
             if near > 0.12 and abs(((t - self.clock.last_fired) / P) % 1.0 - 0.5) < 0.35:
                 kind = ""
-        # een drop begint met een echte kick (niet met een los bas-geluid of een sub-sweep)
+        # a drop starts with a real kick (not with a stray bass sound or a sub sweep)
         if kind and t - self.last_beat > 0.15:
             kind = ""
-        # niet twee drops kort na elkaar, tenzij er weer een echte breakdown tussen zat
+        # no two drops shortly after each other, unless a real breakdown happened in between
         if kind and t - self.last_drop_t < 20.0 and low_len < 8.0:
             kind = ""
-        # Zeer duidelijk (bas was helemaal weg, komt keihard terug): direct.
-        # Anders 0,12-0,3 s kijken of de bas blijft klinken (kick + baslijn; een losse kick
-        # sterft dan al weg) en anders nog 1 beat bevestigen. De klok wordt altijd op de
-        # echte kick gezet, niet op het moment van bevestigen.
+        # Very clear (bass was completely gone and comes back very hard): immediately.
+        # Otherwise watch 0.12-0.3 s whether the bass keeps sounding (kick + bassline; a single kick
+        # has already died away by then), else confirm one more beat. The clock is always set to
+        # the real kick, not to the moment of confirmation.
         short_kind = kind == "return" and low_len < 4.0 and t - self.last_buildup >= 8.0
-        # na een ingetrokken drop (losse bas-klappen in deze breakdown): eerst bevestigen
+        # after a withdrawn drop (single bass hits in this breakdown): confirm first
         very = kind in ("return", "buildup") and short_b > 1.2 * gb and before_b < 0.15 * gb \
             and self.drop_nback == 0 and t - self.cancel_t > 40.0
         if kind and not very and not short_kind:
@@ -889,7 +889,7 @@ class Analyzer:
         if short_kind:
             self.pending_drop = None
         if kind == "return" and low_len < 4.0 and t - self.last_buildup >= 8.0:
-            kind = ""                                 # korte bas-onderbreking: geen drop
+            kind = ""                                 # short bass interruption: not a drop
             self.bass_back = True
             self.lowbass_since = None
         pdp = self.pending_drop
@@ -909,7 +909,7 @@ class Analyzer:
                 kicks_since = sum(1 for b_ in self.beats if b_ >= pdp[0] - 0.05)
                 need_k = 2 if t - self.cancel_t > 40.0 else 3
                 if need_k == 3 and el < 2.1 * per_ and stay > 0.6 * gb:
-                    self.pending_drop = pdp          # na losse klappen: nog een beat langer kijken
+                    self.pending_drop = pdp          # after single hits: watch one more beat
                 elif stay > 0.6 * gb and kicks_since >= need_k and t - self.last_drop_t >= 20.0:
                     kind, low_len = pdp[1], pdp[2]
                     self.drop_anchor_t = self.last_beat
@@ -932,7 +932,7 @@ class Analyzer:
         return True
 
     def _update_bars(self, f):
-        """Tick (licht-moment vlak vóór de beat), maat- en fraseteller, sectiewissels."""
+        """Tick (light moment just before the beat), bar and phrase counter, section changes."""
         t, beat, drop, prev_last_beat = f.t, f.beat, f.drop, f.prev_last_beat
         tick = downbeat = phrase_start = anchored = False
         sect = None
@@ -945,24 +945,24 @@ class Analyzer:
             self.kick_times.append(t)
         kick_return = False
         if self.bass_back and (t - self.last_beat > 0.15 or not self.bpm or self.clock.period is None):
-            self.bass_back = False                # alleen direct op de kick zelf geldig
+            self.bass_back = False                # only valid right on the kick itself
         if self.bpm and self.clock.period is not None and t - self.last_anchor > 0.6:
             if drop:
-                self._anchor(self.drop_anchor_t if self.drop_anchor_t else t, self.drop_nback)  # eerste kick = maat 1
+                self._anchor(self.drop_anchor_t if self.drop_anchor_t else t, self.drop_nback)  # first kick = beat 1
                 self.drop_anchor_t = None
                 self.run_anchored = True
                 tick = anchored = True
                 downbeat = phrase_start = self.drop_nback == 0
                 self.drop_nback = 0
             elif self.bass_back:
-                self._anchor(t)                       # bas terug na korte onderbreking: direct
+                self._anchor(t)                       # bass back after a short interruption: immediately
                 self.run_anchored = True
                 tick = downbeat = anchored = True
                 kick_return = True
                 self.bass_back = False
             elif beat and not self.run_anchored:
                 ch = self._regular_chain()
-                if len(ch) >= 3:                      # pas bij een echte reeks kicks vastleggen
+                if len(ch) >= 3:                      # only lock on to a real run of kicks
                     n_back = max(2, int(round((t - ch[0]) / per)))
                     self._anchor(t, n_back)
                     self.run_anchored = True
@@ -975,7 +975,7 @@ class Analyzer:
                 self.clock.on_beat(t, per)
             elif not anchored and (t - prev_last_beat > 0.75 * per or self.state == "drop"):
                 self.clock.on_beat(t, per)
-                # maat 1 corrigeren als de bas daar steevast het hardst is
+                # correct beat 1 if the bass is consistently loudest elsewhere
                 idx = (self.clock.beat_no - self.phase) % 4
                 self.bar_acc[idx] += f.fb
                 self.acc_n += 1
@@ -1005,7 +1005,7 @@ class Analyzer:
         elif self.grooving and self.groove < 0.3:
             self.grooving = False
             sect = "groove_end"
-        if kick_return:                              # niet twee keer kort na elkaar
+        if kick_return:                              # not twice in quick succession
             if t - self.last_kr < 3.0:
                 kick_return = False
             else:
