@@ -9,8 +9,10 @@ import json
 import os
 import queue
 import socket
+import sys
 import threading
 import time
+import traceback
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
@@ -96,6 +98,24 @@ def lan_ips():
     return ips
 
 
+CLIENT_GONE = (ConnectionError, TimeoutError, socket.timeout)
+
+
+class Server(ThreadingHTTPServer):
+    """The web server. A phone or browser that drops its connection (screen locked, tab closed, wifi gone) is
+    normal and stays out of the window; any other error is one line there, with the details in lsc_dj.log."""
+    daemon_threads = True
+
+    def handle_error(self, request, client_address):
+        exc = sys.exc_info()[1]
+        if isinstance(exc, CLIENT_GONE):
+            return
+        who = client_address[0] if client_address else "?"
+        runtime.log(f"web server: error in a request from {who}: "
+                    + traceback.format_exc().strip().replace("\n", " | "))
+        print(f"Web server error ({exc.__class__.__name__}: {exc}). The details are in lsc_dj.log.")
+
+
 class Dashboard:
     def __init__(self, port=8765, token="", host="0.0.0.0"):
         self.port, self.token, self.host = port, token, host
@@ -119,8 +139,7 @@ class Dashboard:
         return _make_handler(self)
 
     def start(self):
-        self.httpd = ThreadingHTTPServer((self.host, self.port), self._handler())
-        self.httpd.daemon_threads = True
+        self.httpd = Server((self.host, self.port), self._handler())
         self.port = self.httpd.server_address[1]
         threading.Thread(target=self.httpd.serve_forever, kwargs={"poll_interval": 0.3}, daemon=True).start()
         return self

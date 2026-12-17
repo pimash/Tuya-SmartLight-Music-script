@@ -117,14 +117,23 @@ def in_tmp(tmp_path, monkeypatch):
 def fake_soundcard(monkeypatch):
     """Stands in for the soundcard package: one loopback input that delivers silence in real time.
 
-    `.log` records when the sound card was opened and closed.
+    `.log` records when the sound card was opened and closed, `.blocksizes` the buffer asked for each time.
+    Set `.busy` to make opening fail (another program has the sound card), `.gaps` to make every recorded
+    block warn like soundcard does when a piece of sound was lost.
     """
     import types
+    import warnings
 
-    log = []
+    class SoundcardRuntimeWarning(RuntimeWarning):
+        pass
+
+    warnings.simplefilter("always", SoundcardRuntimeWarning)          # what soundcard does when it is imported
+    log, blocksizes = [], []
 
     class Recorder:
         def __enter__(self):
+            if mod.busy:
+                raise RuntimeError("Error 0x88890004")
             log.append("open")
             return self
 
@@ -133,17 +142,20 @@ def fake_soundcard(monkeypatch):
 
         def record(self, numframes):
             time.sleep(numframes / 44100)
+            if mod.gaps:
+                warnings.warn("data discontinuity in recording", SoundcardRuntimeWarning)
             return np.zeros((numframes, 2), np.float32)
 
     class Input:
         name, isloopback = "Speakers (Fake Audio)", True
 
         def recorder(self, samplerate, blocksize=None, channels=None):
+            blocksizes.append(blocksize)
             return Recorder()
 
     dev = Input()
     mod = types.ModuleType("soundcard")
-    mod.log = log
+    mod.log, mod.blocksizes, mod.busy, mod.gaps = log, blocksizes, False, False
     mod.default_speaker = lambda: dev
     mod.default_microphone = lambda: dev
     mod.get_microphone = lambda id, include_loopback=False: dev

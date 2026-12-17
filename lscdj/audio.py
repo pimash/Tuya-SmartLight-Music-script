@@ -11,6 +11,7 @@ import subprocess
 import sys
 import threading
 import time
+import warnings
 import wave
 
 import numpy as np
@@ -180,6 +181,37 @@ def file_blocks(af, block):
 # --------------------------------------------------------------------------
 # Live
 # --------------------------------------------------------------------------
+BUFFER_SECONDS = 0.5    # sound the sound card holds for the program; shorter hiccups on the PC lose nothing
+
+_gaps = 0               # pieces of sound the sound card had to drop because the program read it too late
+_announced = None       # the audio input last named in the window
+
+
+def load_soundcard():
+    """Import soundcard (ImportError when it is missing) and keep its gap warnings out of the window.
+
+    soundcard prints "data discontinuity in recording" (two lines) for every piece of sound that was lost
+    because the program read the sound card too late, so a few hiccups flood the window. Those are counted
+    instead (every show writes the total to lsc_dj.log). Other warnings are shown as usual.
+    """
+    import soundcard
+    show = warnings.showwarning
+    if not getattr(show, "counts_gaps", False):
+        def showwarning(message, category, filename, lineno, file=None, line=None):
+            global _gaps
+            if "data discontinuity" in str(message):
+                _gaps += 1
+                return
+            show(message, category, filename, lineno, file, line)
+        showwarning.counts_gaps = True
+        warnings.showwarning = showwarning
+    return soundcard
+
+
+def buffer_frames(sr):
+    return int(sr * BUFFER_SECONDS)
+
+
 @contextlib.contextmanager
 def windows_audio():
     """Keep Windows' COM running in this thread while it uses the sound card. Elsewhere this does nothing.
@@ -292,7 +324,7 @@ class AudioSource:
             print(f"\nError while reading {self.wav_path}: {e}")
 
     def _pick_device(self):
-        import soundcard as sc
+        sc = load_soundcard()
         if self.input_name:
             m = find_input(sc, self.input_name, self.input_loopback)
             if m is not None:
@@ -308,7 +340,8 @@ class AudioSource:
         last = None
         for sr, ch in rates:
             try:
-                kw = {"samplerate": sr, "blocksize": self.block}
+                # blocksize is the size of the sound card's buffer; record() still returns blocks of self.block
+                kw = {"samplerate": sr, "blocksize": max(self.block, buffer_frames(sr))}
                 if ch:
                     kw["channels"] = ch
                 cm = dev.recorder(**kw)
@@ -318,8 +351,8 @@ class AudioSource:
         return None, None, None, last
 
     def _live_blocks(self):
+        global _announced
         dev = self._pick_device()
-        print(f"Audio input: {dev.name}")
         rates = ((self.sr, None), (48000, None), (44100, 2), (48000, 2), (96000, None))
         cm, rec, sr, err = self._open(dev, rates)
         if cm is None:
@@ -327,9 +360,12 @@ class AudioSource:
                      "(e.g. rekordbox via ASIO)? Turn on 'PC MASTER OUT' in rekordbox and listen to that "
                      "output, or choose another input (Settings page; command line: --input or --mic).")
         self.sr = sr
-        if sr != 44100:
-            print(f"   (sound card runs at {sr} Hz)")
+        name = dev.name if sr == 44100 else f"{dev.name}, {sr} Hz"
+        if name != _announced:                # the next show on the same input has nothing new to say
+            print(f"Audio input: {name}")
+            _announced = name
         log(f"audio opened: {dev.name} @ {sr} Hz")
+        gaps = _gaps
         try:
             while self._alive():
                 try:
@@ -363,10 +399,12 @@ class AudioSource:
                     cm.__exit__(None, None, None)
                 except Exception:
                     pass
+            if _gaps > gaps:
+                log(f"audio: {_gaps - gaps} gaps in the sound (the program read the sound card too late)")
 
 
 def list_audio():
-    import soundcard as sc
+    sc = load_soundcard()
     with windows_audio():
         print("Speakers (outputs):")
         for s in sc.all_speakers():
@@ -379,7 +417,7 @@ def list_audio():
 
 def list_inputs():
     """Audio inputs for the app: (default speaker name, [{"name", "kind": "loopback" | "microphone"}])."""
-    import soundcard as sc
+    sc = load_soundcard()
     with windows_audio():                     # called from the web server's threads
         try:
             speaker = sc.default_speaker().name

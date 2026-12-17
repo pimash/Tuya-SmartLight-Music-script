@@ -1,6 +1,9 @@
 """Dashboard web server: token, endpoints, validation, live stream."""
 import json
+import os
 import socket
+import struct
+import threading
 import urllib.error
 import urllib.request
 
@@ -100,3 +103,51 @@ def test_urls(dash):
     local, lan = dash.urls()
     assert local == f"http://localhost:{dash.port}/?k={TOKEN}"
     assert all(u.endswith(f"/?k={TOKEN}") for u in lan)
+
+
+def test_a_dropped_connection_stays_out_of_the_window(dash, capsys):
+    """2.2.0 printed a traceback (ConnectionResetError) when the phone dropped its connection, for example when
+    its screen locked."""
+    for exc in (ConnectionResetError(10054, "The remote host closed the connection"),
+                ConnectionAbortedError(10053, "aborted"), BrokenPipeError(32, "Broken pipe"),
+                socket.timeout("timed out")):
+        try:
+            raise exc
+        except OSError:
+            dash.httpd.handle_error(None, ("192.168.1.20", 59417))
+    out = capsys.readouterr()
+    assert out.out == "" and out.err == ""
+
+
+def test_a_phone_that_resets_its_connection(dash, capsys):
+    called = threading.Event()
+    handle_error = dash.httpd.handle_error
+
+    def spy(request, address):
+        try:
+            handle_error(request, address)
+        finally:
+            called.set()
+
+    dash.httpd.handle_error = spy
+    s = socket.create_connection(("127.0.0.1", dash.port), timeout=5)
+    s.sendall(b"GET /favicon.ico HTTP/1.1\r\nHost: phone\r\n\r\n")
+    assert s.recv(1024).startswith(b"HTTP/1.1 204")      # keep-alive: the server now waits for the next request
+    s.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("HH" if os.name == "nt" else "ii", 1, 0))
+    s.close()                                            # gone with a reset, like a phone that locks its screen
+    assert called.wait(5)
+    out = capsys.readouterr()
+    assert out.out == "" and "Traceback" not in out.err and "Exception occurred" not in out.err
+
+
+def test_other_web_server_errors_are_one_line(dash, capsys, monkeypatch):
+    lines = []
+    monkeypatch.setattr(runtime, "log", lines.append)
+    try:
+        raise KeyError("lamps")
+    except KeyError:
+        dash.httpd.handle_error(None, ("127.0.0.1", 50000))
+    out = capsys.readouterr()
+    assert out.err == ""
+    assert out.out == "Web server error (KeyError: 'lamps'). The details are in lsc_dj.log.\n"
+    assert len(lines) == 1 and "Traceback" in lines[0] and "KeyError: 'lamps'" in lines[0]

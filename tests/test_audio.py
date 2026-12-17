@@ -110,6 +110,72 @@ def test_stopping_live_audio_releases_the_sound_card(fake_soundcard):
     assert fake_soundcard.log == ["open", "closed"]
 
 
+def test_the_sound_card_keeps_half_a_second_for_hiccups(fake_soundcard):
+    """2.2.0 asked for a buffer of one block (512 samples, 12 ms), so every hiccup on the PC lost sound and
+    soundcard printed a warning for each piece."""
+    from lscdj import runtime
+    from lscdj.audio import AudioSource
+    runtime.reset()
+    gen = AudioSource().blocks()
+    assert next(gen).shape == (512,)                     # the program still gets blocks of 512 samples
+    gen.close()
+    assert fake_soundcard.blocksizes == [22050]          # but the sound card keeps half a second for it
+
+
+def test_lost_sound_is_counted_in_the_log_not_printed(fake_soundcard, monkeypatch):
+    import warnings
+    from lscdj import audio, runtime
+    lines = []
+    monkeypatch.setattr(audio, "log", lines.append)
+    fake_soundcard.gaps = True
+    runtime.reset()
+    with warnings.catch_warnings(record=True) as shown:  # whatever would have been printed
+        gen = audio.AudioSource().blocks()
+        for _ in range(3):
+            next(gen)
+        gen.close()
+    assert [str(w.message) for w in shown] == []
+    assert "audio: 3 gaps in the sound (the program read the sound card too late)" in lines
+
+
+def test_other_warnings_are_still_shown(fake_soundcard):
+    import warnings
+    from lscdj import audio
+    with warnings.catch_warnings(record=True) as shown:
+        warnings.simplefilter("always")
+        audio.load_soundcard()
+        audio.load_soundcard()                           # a second load adds no second layer
+        hook = warnings.showwarning
+        audio.load_soundcard()
+        assert warnings.showwarning is hook
+        before = audio._gaps
+        warnings.warn("data discontinuity in recording", RuntimeWarning)
+        warnings.warn("something else", UserWarning)
+    assert audio._gaps == before + 1
+    assert [str(w.message) for w in shown] == ["something else"]
+
+
+def test_the_audio_input_is_named_once(fake_soundcard, monkeypatch, capsys):
+    from lscdj import audio, runtime
+    monkeypatch.setattr(audio, "_announced", None)
+    runtime.reset()
+    for _ in range(2):                                   # two shows on the same input
+        gen = audio.AudioSource().blocks()
+        next(gen)
+        gen.close()
+    assert capsys.readouterr().out == "Audio input: Speakers (Fake Audio)\n"
+
+
+def test_an_input_that_cannot_be_opened_is_not_named(fake_soundcard, monkeypatch, capsys):
+    from lscdj import audio, runtime
+    monkeypatch.setattr(audio, "_announced", None)
+    fake_soundcard.busy = True                           # e.g. rekordbox uses it through ASIO
+    runtime.reset()
+    with pytest.raises(SystemExit, match=r"Cannot open 'Speakers \(Fake Audio\)'"):
+        next(audio.AudioSource().blocks())
+    assert "Audio input" not in capsys.readouterr().out
+
+
 def _com_apartment():
     """Windows: COM's mode in this thread: "single", "multi", "implicit multi" or "none"."""
     import ctypes
