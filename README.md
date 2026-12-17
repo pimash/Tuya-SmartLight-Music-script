@@ -223,7 +223,8 @@ installed. Any WAV/mp3 of a mix works, it doesn't have to be recorded by the pro
 The report is made to check that yourself:
 
 - **Beats:** press play and switch on **Beat click**. You hear a tick on every beat the program found (a
-  higher one on the 1 of the bar); the ticks should land exactly on the kicks. Zoom in on the timeline and
+  higher one on the 1 of the bar); the ticks should land on the kicks. In a breakdown without kicks
+  the ticks stop after a few seconds, just like the beat flashes of the lamps. Zoom in on the timeline and
   white lines show the beat grid on top of the loudness, where the peaks are the kicks. Compare the tempo
   with the BPM rekordbox shows.
 - **Missed drop:** pause where the drop is and press **+ Missed drop here** (or the `D` key).

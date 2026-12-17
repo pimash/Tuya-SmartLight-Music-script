@@ -108,7 +108,8 @@
     <div>
       <h2>Check the beats</h2>
       <p>Press play and switch on <b>Beat click</b>: you hear a tick on every beat the program found, a higher
-        one on the 1 of the bar. The ticks should land exactly on the kicks. Zoom in on the timeline to see the
+        one on the 1 of the bar. The ticks should land on the kicks. Without kicks (a breakdown) the ticks
+        stop after a few seconds, and so do the beat flashes of the lamps. Zoom in on the timeline to see the
         beat grid (white lines) on top of the loudness: the peaks are the kicks. Compare the tempo with the BPM
         rekordbox shows for your tracks.</p>
     </div>
@@ -181,7 +182,7 @@ const share = Object.entries(S.time_per_part).sort((a, b) => b[1] - a[1]).map(([
 const cards = [
   ["Duration", mmss(DUR), ""], ["Tempo", tempo, tempoSub], ["Key", S.keys[0] || "–", S.keys.slice(1).join(", ")],
   ["Drops", S.drops, S.drops_cancelled ? `${S.drops_cancelled}x cancelled` : ""], ["Buildups", S.buildups, ""],
-  ["Breakdowns", S.breakdowns, ""], ["Flicker", S.flicker, "jumps between the beats"], ["Split", "", share],
+  ["Breakdowns", S.breakdowns, ""], ["Flicker", S.flicker, S.flicker === 1 ? "jump between the beats" : "jumps between the beats"], ["Split", "", share],
 ];
 $("cards").innerHTML = cards.map(([l, v, s]) => `<div class="card"><div class="l">${esc(l)}</div>` +
   (v !== "" ? `<div class="v">${esc(v)}</div>` : "") + `<div class="s">${esc(s)}</div></div>`).join("");
@@ -494,7 +495,8 @@ function renderMarks() {
   $("marks").querySelectorAll("[data-undo]").forEach((b) => b.onclick = () => toggleFalse(Number(b.dataset.undo)));
   const real = drops.length - MARKS.false.length + MARKS.missed.length;
   $("markInfo").textContent = items.length ? `${drops.length} found by the program, ${MARKS.false.length} not a drop, ` +
-    `${MARKS.missed.length} missed: ${real} real drops` : `${drops.length} drops found by the program; no marks yet`;
+    `${MARKS.missed.length} missed: ${real} real ${real === 1 ? "drop" : "drops"}` :
+    `${drops.length} ${drops.length === 1 ? "drop" : "drops"} found by the program; no marks yet`;
   const sc = S.marks_score;
   $("score").textContent = sc ? `Compared with the marks file: ${sc.found} of ${sc.real} real drops found` +
     (sc.missed.length ? `, missed at ${sc.missed.map(mmss).join(", ")}` : "") +
