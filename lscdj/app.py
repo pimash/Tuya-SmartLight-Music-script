@@ -25,7 +25,8 @@ from .engine import MAX_LATENCY_MS, PAUSE_COLOUR, Engine
 from .lamps import DP_MODES, Bulb, halt_all
 from .live import apply_commands
 from .runtime import PreciseTimers, log
-from .settings import LAMPS, _read_json, _write_json, count_lamps, load_settings, migrate, save_settings, web_token
+from .settings import (LAMPS, _read_json, _write_json, _write_lock, count_lamps, load_settings, migrate,
+                       save_settings, web_token)
 from .show import STYLES, THEMES
 
 WEB_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "web")
@@ -672,8 +673,9 @@ class App(Dashboard):
 
     def save_lamps(self, new):
         self._need_stopped("change the lamps")
-        lamps = update_lamps(read_lamps(), new)
-        _write_json(LAMPS, lamps)
+        with _write_lock:                                    # read-change-write in one go (see settings)
+            lamps = update_lamps(read_lamps(), new)
+            _write_json(LAMPS, lamps)
         return public_lamps(lamps)
 
     def identify(self, lamp_id):
@@ -696,7 +698,14 @@ class App(Dashboard):
         """The guided calibration. `places` = [[lamp id, place], ...] where place 0 is the far left of `of`
         places. Lamps that were not seen keep their order, after the placed ones."""
         self._need_stopped("change the lamps")
-        lamps = read_lamps()
+        with _write_lock:
+            new = self._place_lamps(read_lamps(), places, of, rename)
+            _write_json(LAMPS, new)
+        self.ident.release()
+        return public_lamps(new)
+
+    @staticmethod
+    def _place_lamps(lamps, places, of, rename):
         by_id = {l["id"]: l for l in lamps}
         if isinstance(of, bool) or not isinstance(of, int) or not 1 <= of <= 64 or not isinstance(places, list):
             raise ValueError("invalid places")
@@ -716,10 +725,7 @@ class App(Dashboard):
             if rename:
                 l["name"] = names[slot]
             placed.append(l)
-        new = placed + [l for l in lamps if l["id"] not in seen_ids]
-        _write_json(LAMPS, new)
-        self.ident.release()
-        return public_lamps(new)
+        return placed + [l for l in lamps if l["id"] not in seen_ids]
 
     def start_job(self, kind, body):
         if kind in ("check", "test", "tuya", "analyze"):
@@ -756,11 +762,12 @@ class App(Dashboard):
             def fn(job):
                 devs = tuya.fetch_devices(key, secret, region, out=job.log)
                 found = tuya.scan_network(out=job.log)
-                lamps = tuya.build_lamps(devs, found, read_lamps())
-                if not lamps:
-                    raise tuya.TuyaError("Your Tuya account has devices, but none of them is a light. "
-                                         "Are the lamps in the Smart Life account you linked?")
-                _write_json(LAMPS, lamps)
+                with _write_lock:                            # keeps names/order changed meanwhile
+                    lamps = tuya.build_lamps(devs, found, read_lamps())
+                    if not lamps:
+                        raise tuya.TuyaError("Your Tuya account has devices, but none of them is a light. "
+                                             "Are the lamps in the Smart Life account you linked?")
+                    _write_json(LAMPS, lamps)
                 missing = [l["name"] for l in lamps if not l["ip"]]
                 job.log(f"{len(lamps)} lamp(s) saved to {LAMPS}.")
                 if missing:
