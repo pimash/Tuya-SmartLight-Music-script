@@ -123,10 +123,24 @@ same colours to the lamps as 1.0.0 (checked frame by frame with `tools/compare_v
   bass coming back after 4 bars of EQ kill counts as a drop. This is the same in 1.0.0. Improving drop
   detection needs real recordings: record sets with `run --record` and analyze them.
 
-## 1.0.0 (first version on GitHub; the code still said 5.3.0)
+## 1.0.0 (first version on GitHub)
+
+The first version: a Python program that makes LSC Smart Connect (Tuya) lamps follow a DJ set live, over
+your own wifi. The program and its messages are in Dutch in this version.
+
+**The light show**
+- Listens to what the PC plays and finds the beat, the tempo (to 0.05 BPM, also with missed kicks or a bass
+  line between the kicks), the key, buildups and drops by itself.
+- Colour never changes suddenly: new colours glide in over 8 s (5 s at a drop). The drop starts with an
+  impact in its own colour, and its first 2 bars hit all lamps together.
+- Patterns in the groove and the drop (`frequency`, `together`, `wave`, `alternate`, `bounce`, `offbeat`,
+  `fan-out`), a short effect in the last bar before a new phrase (`stop`, `roll`, `sweep`, `double`,
+  `stack`), buildup effects such as `accelerate`, and a countdown in the last bar of a buildup.
+- Low-pass filter on the mixer: the light pulls back to the middle lamp, like a tunnel. Bass out with the EQ
+  while the beat continues: the middle lamp breathes and the outer lamps tick along.
 
 **The room moves along.** Looking straight into a bulb you only see brightness; walls and ceiling only move
-when the lamps differ. A room layer now runs underneath the beat response all the time:
+when the lamps differ. A room layer runs underneath the beat response all the time:
 - Colour wave: the hue rolls along the row of lamps (one round per 8 bars, at most ±25° per second); small in
   calm music (±18°), bigger at HIGH and in the drop (±44°).
 - Light sweep: the brightest spot moves slowly back and forth (4 bars per side). It only dims *between* the
@@ -134,62 +148,43 @@ when the lamps differ. A room layer now runs underneath the beat response all th
 - Saturated: in groove and drop the colours stay at least 86% saturated (white and pastel hardly show on a wall).
 - Shock wave at the drop: the impact goes from the middle lamp outwards, the outer lamps 80 ms later.
 
-Measured on a real set: the hue difference between the lamps went from 0° to ±60° (groove and drop only),
-the beat peaks stayed as bright, and there were still no sudden colour changes.
+On a real set the hue difference between the lamps reaches ±60° in groove and drop, while the beat peaks stay
+full and the colour never changes suddenly.
 
-## 5.2.0
+**Detection, tuned on real sets**
 
-| | 5.0.1 | 5.1.0 | 5.2.0 |
-|---|---|---|---|
-| Tempo right (Creamfields / own set)* | 65% / 77% | 95% / 92% | 95% / 94% |
-| Big drops recognised | 29/40 / 17/26 | 31/40 / 20/26 | 32/40 / 20/26 |
-| False drops | 27 / 24 | 5 / 11 | 5 / 9 |
-| Sudden colour changes per minute (own set) | ±2.7 | ±2.7 | 0 |
-| Sudden white per minute (own set) | ±2.8 | ±2.8 | 0 |
+Tuned on two real house sets of over an hour: Luuk van Dijk at Creamfields 2026 (131 BPM) and an own set
+with tempo changes (127–133 BPM).
 
-\* measured where two independent tempo measurements agree.
-
-- Colour never changes suddenly any more: new colours glide in over 8 s (5 s at a drop). The white hit at the
-  drop became an impact in its own colour.
-- New patterns `fan-out` and `offbeat`, new fills `stop`, `sweep` and `double`, buildup effect `accelerate`
-  and a countdown in the last bar of a buildup. The first 2 bars of a drop hit all lamps together.
-- Tighter on the beat: a kick is recognised ~25 ms after its attack, so the light is sent that much earlier.
-- Low-pass filter = "tunnel" to the middle lamp; bass out with the EQ while the beat continues = middle
-  breathes, outer lamps tick along.
-- A single bass hit in a breakdown that is gone again is withdrawn within a second and no longer blocks the
-  real drop. The tempo locks faster at the start of a set.
-
-## 5.1.0 (tuned on real sets)
-
-Tested and tuned on two real house sets of over an hour: Luuk van Dijk at Creamfields 2026 (131 BPM) and an
-own set with tempo changes (127–133 BPM).
-
-| | 5.0.1 | 5.1.0 |
+| | Creamfields | Own set |
 |---|---|---|
-| Tempo right (Creamfields / own set) | 66% / 69% | 94% / 81% |
-| Big drops recognised | 29/40 / 17/26 | 31/40 / 20/26 |
-| False drops (bass doesn't stay) | 27 / 24 | 5 / 11 |
-| White hits per minute | ±1.4 | ±0.75 |
-| Colour changes per minute | ±2.5 | ±1.7 |
+| Tempo right* | 95% | 94% |
+| Big drops recognised | 32 of 40 | 20 of 26 |
+| False drops | 5 | 9 |
 
-- Steadier tempo: remembers the tempo of the last minutes and no longer jumps to wrong grids (131 → 175 or
-  98 BPM) because of syncopated bass and percussion.
-- Fewer false drops: a drop must start with a kick and a sustained bass; doubtful cases are confirmed a
-  moment later, and the beat clock is set on the real kick.
-- After a drop: when the bass goes away the drop is over and doesn't "come back" with a new hit and colour.
-- No more echo effect in the groove (a running bass line was almost always taken for an echo).
-- Calmer: no buildup light for one-second buildups, no flip to ambient on a short pause in the kick, and a
-  new colour after a short break at most once per 30 s.
+\* measured where two independent tempo measurements agree. On the own set there were no sudden colour
+changes and no sudden white at all.
 
-## 5.0.1
+- Steady tempo: remembers the tempo of the last minutes, doesn't jump to wrong grids (131 → 175 or 98 BPM)
+  because of syncopated bass and percussion, and locks quickly at the start of a set.
+- Tight on the beat: a kick is recognised about 25 ms after its attack, so the light is sent that much
+  earlier.
+- Few false drops: a drop has to fall on a beat and start with a kick and a bass that stays; doubtful cases
+  are confirmed a moment later, and the beat clock is set on the real kick. A kick roll with a pause, taking
+  the bass out for 1½–2 bars with the EQ, or a single sub hit gives no drop, and a single bass hit in a
+  breakdown is withdrawn within a second, so it doesn't block the real drop.
+- After a drop: when the bass goes away the drop is over, and it doesn't "come back" with a new hit and
+  colour.
+- Calm where it should be: no buildup light for one-second buildups, no switch to the quiet part on a short
+  pause in the kick, a new colour after a short break at most once per 30 s, and no echo effect in the
+  groove.
 
-- Double-click `start.bat` to start the show, and the calibration file to tune the timing.
+**Using it**
+- Double-click `start.bat` to start the show, and `calibrate.bat` to tune the timing.
 - The audio input is remembered.
-- Doesn't crash in the middle of a set any more: when the audio drops out the light carries on calmly and the
-  program reconnects. Errors in the analysis are caught and logged.
+- Keeps going during a set: when the audio drops out the light carries on calmly and the program reconnects.
+  Errors in the analysis are caught and logged.
 - Log file `lsc_dj.log`: what the program heard and did (BPM and key, buildups, drops and why, effects,
   connection problems).
-- Recording for analysis: record what the program hears and replay exactly the same show without lamps.
-- Fewer false drops: a drop only counts when it falls on a beat, and a kick roll with a pause no longer gives
-  a drop. Taking the bass out for 1½–2 bars with the EQ or a single sub hit gives no drop.
-- Better BPM and kick detection: accurate to 0.05 BPM, also with missed kicks or a bass line between kicks.
+- Recording for analysis (`run --opname`): record what the program hears and replay exactly the same show
+  without lamps.
