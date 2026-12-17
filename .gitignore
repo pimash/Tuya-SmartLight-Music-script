@@ -1,0 +1,23 @@
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Your own lamp keys and settings: never commit these (they contain Tuya local keys / cloud secrets)
+devices.json
+tinytuya.json
+snapshot.json
+lamps.json
+lampen.json
+settings.json
+instellingen.json
+*.tmp
+
+# Logs, recordings and reports
+*.log
+*.wav
+*.mp3
+*.flac
+*.m4a
+*.lightshow.html
+*.lichtshow.html
