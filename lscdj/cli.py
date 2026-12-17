@@ -627,6 +627,9 @@ def build_parser():
     a.add_argument("--no-key", action="store_true")
     a.add_argument("--sens", type=float, default=1.0)
     a.add_argument("--no-open", action="store_true", help="don't open the report in the browser")
+    a.add_argument("--marks", metavar="FILE.json",
+                   help="drops you marked in an earlier report (default: <recording>.marks.json if it exists); "
+                        "shows how many real drops are found")
 
     c = sub.add_parser("check", help="check Python packages, lamps, audio and the dashboard port")
     c.add_argument("--lamps", default=LAMPS)

@@ -9,7 +9,8 @@ without the cloud.
 - **Dashboard on your phone**: see the lamps live, tune the timing, pick a colour theme, cap the brightness,
   or switch to calm "normal light" between sets. Scan the QR code in the terminal.
 - **Analyze a recording of your set** (`analyze`): in seconds you get a report with the tempo, keys, every
-  buildup and drop, and a preview where you play the recording and watch the lamps move along.
+  buildup and drop, and a preview where you play the recording and watch the lamps move along. Check the
+  beats by ear (a tick on every beat it found) and mark drops it missed or got wrong.
 - **`check`**: one command that tests Python, the packages, every lamp (reachable? key OK? how fast?), the
   audio and the dashboard port before a set.
 - **Timing fix**: version 1.0.0 shifted the light 25 ms earlier after every session. Fixed.
@@ -214,11 +215,34 @@ times faster than real time, and opens `myset.lightshow.html` in your browser:
   do (keep the report next to the recording)
 - a list of everything the program heard and did; click a line to jump there
 
-**Missed a drop, or a drop that wasn't there?** Write down the time. Recordings with those moments are what
-the drop detection needs to get better.
-
 WAV works always (8/16/24/32-bit and float). mp3, flac and m4a work when [ffmpeg](https://ffmpeg.org) is
 installed. Any WAV/mp3 of a mix works, it doesn't have to be recorded by the program.
+
+### Is it hearing the beats and drops right?
+
+The report is made to check that yourself:
+
+- **Beats:** press play and switch on **Beat click**. You hear a tick on every beat the program found (a
+  higher one on the 1 of the bar); the ticks should land exactly on the kicks. Zoom in on the timeline and
+  white lines show the beat grid on top of the loudness, where the peaks are the kicks. Compare the tempo
+  with the BPM rekordbox shows.
+- **Missed drop:** pause where the drop is and press **+ Missed drop here** (or the `D` key).
+- **Drop that wasn't one:** click **Not a drop** next to that DROP line in the list.
+- Press **Save marks**: your browser saves `myset.marks.json` (usually in Downloads). Put it next to
+  `myset.wav`, or point to it with `--marks`:
+  ```
+  python lsc_dj.py analyze myset.wav --marks myset.marks.json
+  ```
+  `analyze` then prints how many of your drops it finds, and shows your marks in the report:
+  ```
+    Your marks   7 of 8 real drops found (88%)
+                 missed: 41:12
+                 1 false: 12:30
+  ```
+
+Your marks are also kept in the browser, so you can close the report and continue later. The marks don't
+change the program. Recordings with marked mistakes are what the drop detection needs to get better
+without tuning it to one set; keep them (WAV + `.marks.json`) and share them when you want it improved.
 
 ## Updating from 1.0.0
 

@@ -49,3 +49,13 @@ def test_check_runs_without_lamps(in_tmp, capsys):
         cli.main(["check", "--no-lamps", "--no-audio", "--web-port", "0"])
     out = capsys.readouterr().out
     assert e.value.code == 1 and "no lamps enabled" in out and "Python" in out
+
+
+def test_analyze_uses_marks_next_to_the_recording(in_tmp, capsys):
+    x, _ = synth.groove_track(126.0, bars=8)
+    synth.write_wav("set.wav", x)
+    (in_tmp / "set.marks.json").write_text(json.dumps({"detected": [], "false": [], "missed": [10.0]}),
+                                           encoding="utf-8")
+    cli.main(["analyze", "set.wav", "--no-open"])
+    out = capsys.readouterr().out
+    assert "0 of 1 real drops found" in out and "missed: 0:10" in out
