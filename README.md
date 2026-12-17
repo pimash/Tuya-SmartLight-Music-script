@@ -1,202 +1,297 @@
-# LSC DJ Sync 1.0.0
+# LSC DJ Sync 2.0
 
-Laat je LSC Smart Connect lampen live meebewegen met je DJ-set. Alles gaat automatisch op basis van het geluid; er zijn geen knoppen. De lampen worden **lokaal via wifi** aangestuurd, zonder cloud.
+Make your LSC Smart Connect (Tuya) wifi bulbs move with your DJ set, live. Everything runs automatically
+from the sound: there are no buttons to press during a set. The lamps are controlled **locally over wifi**,
+without the cloud.
 
-## Wat het doet
+**New in 2.0** (details in [CHANGELOG.md](CHANGELOG.md)):
 
-| In de muziek | Licht |
+- **Dashboard on your phone**: see the lamps live, tune the timing, pick a colour theme, cap the brightness,
+  or switch to calm "normal light" between sets. Scan the QR code in the terminal.
+- **Analyze a recording of your set** (`analyze`): in seconds you get a report with the tempo, keys, every
+  buildup and drop, and a preview where you play the recording and watch the lamps move along.
+- **`check`**: one command that tests Python, the packages, every lamp (reachable? key OK? how fast?), the
+  audio and the dashboard port before a set.
+- **Timing fix**: version 1.0.0 shifted the light 25 ms earlier after every session. Fixed.
+- **`--safe` really works now**: at most 3 flashes per second (in 1.0.0 it did nothing).
+- **Tighter beats on Windows** (1 ms timer while the show runs), colour themes, maximum brightness.
+- **Everything in English**: code, commands, messages, dashboard and report.
+- **The light show itself is unchanged**: for the same music, 2.0 sends exactly the same colours as 1.0.0
+  (checked frame by frame, see *For developers*). Your settings and lamp list are taken over automatically.
+
+## What it does
+
+| In the music | Light |
 |---|---|
-| **Rustig stuk** (zang, pads, intro, breakdown, geen kick) | geen beat-licht; een zachte lichtgolf in de maat over de lampen, in één kleur |
-| **Groove** (kick loopt) | fel óp elke kick, daarna snel terug naar gedimd (niet uit). Volgt ook hoe hard de muziek is. Valt de kick weg, dan stopt het meteen |
-| **Bas eruit gedraaid, beat loopt door** | middelste lamp ademt zacht, buitenste lampen tikken mee op de beat |
-| **Buildup** | één kleur die steeds feller en witter wordt; in de laatste maat aftellen 3-2-1-donker |
-| Stilte vlak voor de drop | blackout |
-| **Drop** | inslag: alle lampen keihard aan, 2 maten lang alles samen op de kick, daarna dikke patronen. De kleur loopt in 5 s naar een nieuwe kleur. Alleen de drop gaat naar 100% |
-| Kick komt terug na een breakdown | zacht feller in de eigen kleur |
-| Low-pass filter van de mixer | 'tunnel': het licht trekt zich terug naar de middelste lamp |
+| **Quiet part** (vocals, pads, intro, breakdown, no kick) | no beat light; a soft wave of light across the lamps, in one colour |
+| **Groove** (kick running) | bright *on* every kick, then quickly back to dimmed (not off). Follows how loud the music is. When the kick stops, so does the beat light |
+| **Bass turned out, beat keeps going** | the middle lamp breathes softly, the outer lamps tick along on the beat |
+| **Buildup** | one colour that gets brighter and whiter; in the last bar a countdown 3-2-1-dark |
+| Silence right before the drop | blackout |
+| **Drop** | impact: all lamps fully on, 2 bars all together on the kick, then big patterns. The colour moves to a new one in 5 s. Only the drop goes to 100% |
+| Kick returns after a breakdown | softly brighter in its own colour |
+| Low-pass filter on the mixer | "tunnel": the light pulls back to the middle lamp |
 
-**Geen strobe.** Het licht reageert op de kick en de drop, en flitst niet zomaar.
+**No strobe.** The light reacts to the kick and the drop, it doesn't flash for no reason.
 
-**Op de beat, niet ertussen.** Het licht wordt fel óp de beat en zakt daarna terug naar gedimd. Tussen de beats gebeurt er niets schokkerigs (geen flitsjes op hi-hats, geen kleurwissels per maat). Met `--stijl rustig` wordt het in plaats daarvan een vloeiende golf: fel op de beat, zacht ertussen.
+**On the beat, not in between.** Brightness jumps *on* the beat and falls back to dimmed. Nothing jerky
+happens between the beats (no flashes on hi-hats, no colour changes per bar). With `--style calm` it becomes
+a flowing wave instead: bright on the beat, soft in between.
 
-**Drie niveaus, zoals een lichtontwerper.** Het programma deelt de muziek in op energie: LAAG, MIDDEN en HOOG (vergelijkbaar met de 'Mood' van rekordbox). Hoe hoger, hoe feller en hoe meer beweging. De groove blijft onder het maximum (55 / 72 / 85%); alleen de drop krijgt 100%. Daardoor voelt de drop groter.
+**Three levels, like a lighting designer.** The music is sorted by energy into LOW, MID and HIGH (like the
+"Mood" in rekordbox). Higher means brighter and more movement. The groove stays below the maximum
+(75 / 88 / 97%); only the drop gets 100%, so the drop feels bigger.
 
-**Kleur past bij de stemming, en verandert altijd langzaam.** De kleur verandert alleen bij een nieuw deel van de muziek (drop, kick terug na een breakdown, nieuw nummer), en nooit ineens: een gewone kleurwissel duurt 8 seconden, bij een drop 5 seconden. Alleen de helderheid reageert snel op de beat. De kleur volgt de stemming: mineur + veel energie = rood, mineur rustig = paars of diepblauw, majeur + veel energie = oranje/goud, majeur rustig = teal/cyaan.
+**Colour fits the mood and always changes slowly.** The colour only changes at a new part of the music
+(drop, kick back after a breakdown, new track), and never suddenly: a normal change takes 8 seconds, at a
+drop 5 seconds. Only the brightness reacts fast, on the beat. With the `auto` theme the colour follows the
+mood: minor + high energy = red, minor and calm = purple or deep blue, major + high energy = orange/gold,
+major and calm = teal/cyan. The other themes (`warm`, `fire`, `sunset`, `neon`, `ocean`, `toxic`, `rave`)
+are fixed palettes that move one step at every new scene.
 
-**Bewegingen** (wisselen per 8 maten, altijd in dezelfde volgorde, afhankelijk van het niveau):
+**The room moves along.** Looking straight into a bulb you only see brightness; walls and ceiling only show
+movement when the lamps differ from each other. So underneath the beat there is always a slow **colour
+wave** (the hue rolls along the row of lamps) and a **light sweep** (the brightest spot moves back and forth,
+4 bars per side). In groove and drop the colours stay saturated, because white and pastel hardly show on a
+wall.
 
-| Patroon | Wat je ziet |
+**Movements** (change every 8 bars, always in the same order, depending on the level):
+
+| Pattern | What you see |
 |---|---|
-| `frequentie` | middelste lamp zwelt op de bas/kick, één buitenlamp volgt zang en synths, de andere de hi-hats |
-| `samen` / `klap` | alle lampen zwellen samen aan op de kick |
-| `golf` | een helderheidsgolf rolt vloeiend over de lampen |
-| `wissel` | middelste en buitenste lampen om de beurt fel, per beat |
-| `loop` | de felle lamp springt per beat heen en weer over de rij |
-| `uitwaaier` | elke kick knalt vanuit het midden naar buiten |
-| `offbeat` | house: middelste lamp op de kick, buitenste lampen pulseren zacht op de offbeat (hi-hat) |
+| `frequency` | the middle lamp swells on the bass/kick, one outer lamp follows vocals and synths, the other the hi-hats |
+| `together` / `slam` | all lamps swell together on the kick |
+| `wave` | a brightness wave rolls smoothly across the lamps |
+| `alternate` | middle and outer lamps bright in turn, per beat |
+| `bounce` | the bright lamp jumps back and forth along the row, per beat |
+| `fan-out` | every kick bursts from the middle outwards |
+| `offbeat` | house: the middle lamp on the kick, the outer lamps pulse softly on the offbeat (hi-hat) |
 
-**Dikke effecten.** In de laatste maat vóór een nieuwe frase doet het licht één maat iets anders (om de beurt): `stop` (2½ beat knallen, dan donker tot de 1 van de nieuwe frase), `rol` (licht rolt per halve beat over de lampen), `trap` (op elke beat rent het licht van links naar rechts), `dubbel` (dubbele tijd: buiten op de beat, midden ertussen) en `opbouw` (per beat een lamp meer aan). Bij HOOG en in de drop elke 8 maten, anders elke 16. Effecten veranderen alleen helderheid en beweging, nooit de kleur.
+**Fills.** In the last bar before a new phrase the light now and then does something else for one bar (in
+turn): `stop` (2½ beats of hits, then dark until the 1 of the new phrase), `roll` (the light rolls across the
+lamps every half beat), `sweep` (on every beat the light runs from left to right), `double` (double time:
+outer lamps on the beat, middle in between) and `stack` (one more lamp on every beat). Fills change only
+brightness and movement, never the colour.
 
-**Gemaakt voor kleur-modus.** In kleur-modus faden veel Tuya-lampen zelf kort naar elke nieuwe kleur. Daarom blijft de klap op de beat even vol staan voordat hij terugzakt, en springen de patronen per beat in plaats van te glijden.
+**Buildups** use, in turn: `pulse` (a pulse per beat, later per half beat, brighter and brighter),
+`accelerate` (a bright spot bounces across the lamps, faster and faster), `fill` (lamps switch on one by
+one), `siren` (swells faster and faster), `snare-chase` (snare hits move the light one lamp along) and
+`breathe`.
 
-Buildups gebruiken om de beurt: `opbouw` (puls per beat, later per halve beat, steeds feller), `versnellen` (een fel punt kaatst over de lampen, steeds sneller), `vullen` (lampen gaan één voor één aan), `sirene` (zwelt steeds sneller aan), `snareloop` (snare-tikken schuiven het licht een lamp op, maximaal 3 keer per seconde) en `ademen`. Niets flitst sneller dan 3 keer per seconde met vol contrast.
+**Drops are recognised** when the bass comes back hard after a buildup, after a breakdown of 4 s or longer,
+or after a kick roll. A single bass hit in a breakdown that is gone again is withdrawn within a second.
 
-**Drops worden herkend** als de bas hard terugkomt na een buildup, na een breakdown van 4 s of langer, of na een kick-roll. Na een kick-roll (kicks steeds sneller, zonder pauze) is de drop soms pas één beat later zeker.
+**Made for colour mode.** In colour mode many Tuya bulbs fade to every new colour by themselves. That is why
+the hit on the beat stays up for a moment before it falls back, and why patterns jump per beat instead of
+gliding.
 
-## Installatie (eenmalig)
+## Installation (once)
 
-**1. Python 3.10+ en packages**
+**1. Python 3.8 or newer, and the packages**
 ```
 pip install -r requirements.txt
 ```
 
-**2. Lampen in de Smart Life-app zetten**
-De LSC Smart Connect-app kan niet gekoppeld worden aan het Tuya-ontwikkelaarsplatform, maar de lampen werken gewoon met de gratis **Smart Life**-app. Verwijder ze uit de LSC-app en voeg ze toe in Smart Life.
+**2. Put the lamps in the Smart Life app.** The LSC Smart Connect app cannot be linked to the Tuya developer
+platform, but the lamps work fine with the free **Smart Life** app. Remove them from the LSC app and add
+them in Smart Life.
 
-**3. Lokale sleutels ophalen** (nodig om lokaal te mogen schakelen)
-1. Maak een gratis account op https://platform.tuya.com
-2. *Cloud → Development → Create Cloud Project*: kies "Smart Home" en data center **Central Europe**.
-3. In het project: *Devices → Link App Account* → scan de QR-code met Smart Life (Ik → scan-icoon).
-4. Noteer **Access ID** en **Access Secret** (tabblad Overview).
-5. Draai in deze map:
+**3. Get the local keys** (needed to control the lamps locally)
+1. Make a free account on https://platform.tuya.com
+2. *Cloud → Development → Create Cloud Project*: choose "Smart Home" and data center **Central Europe**.
+3. In the project: *Devices → Link App Account* → scan the QR code with Smart Life (Me → scan icon).
+4. Write down the **Access ID** and **Access Secret** (Overview tab).
+5. In this folder, run:
    ```
    python -m tinytuya wizard
    ```
-   Vul ID/Secret in, regio `eu`, en zeg **ja** op de netwerkscan. Dit maakt `devices.json`.
+   Fill in the ID/secret, region `eu`, and answer **yes** to the network scan. This makes `devices.json`.
 
-> Opnieuw koppelen in de app geeft een nieuwe sleutel. Draai dan de wizard opnieuw.
+> Re-pairing a lamp in the app gives it a new key. Run the wizard and `setup` again after that.
 
-**4. Lampenlijst maken**
+**4. Make the lamp list**
 ```
 python lsc_dj.py setup
 ```
-Dit maakt `lampen.json`. Hierin kun je lampen uitzetten (`"enabled": false`), een IP invullen dat ontbreekt, of de volgorde aanpassen. **De volgorde telt.** Bij 3 lampen op een rij zet je de **middelste** lamp als tweede in de lijst: die doet de bas, de buitenste twee de midden- en hoge tonen.
+This makes `lamps.json`. In it you can switch lamps off (`"enabled": false`), fill in a missing IP address,
+or change the order. **The order matters.** With 3 lamps in a row, put the **middle** lamp second in the
+list: it does the bass, the outer two do the mid and high sounds.
 
-**5. Testen**
+**5. Check and test**
 ```
+python lsc_dj.py check
 python lsc_dj.py test
 ```
-Daarna stel je één keer de timing af, zie hieronder.
+`check` (or double-click `check.bat`) shows in one list whether Python, the packages, every lamp, the audio
+and the dashboard port are OK, and what to do when something isn't. `test` makes the lamps go red, green,
+blue, white and purple, and measures how fast every lamp reacts. Then tune the timing once (see below).
 
-## Nieuw in 1.0.0: de kamer beweegt mee
+## Running
 
-Kijk je recht in een lamp, dan zie je alleen helderheid. Op de muren en het plafond zie je pas beweging als de drie lampen **onderling verschillen**. Daarom is er een ruimte-laag bijgekomen die de hele tijd onder de beat-reactie meeloopt:
-
-- **Kleurgolf:** de tint rolt door de rij lampen (één rondje per 8 maten, hooguit ±25° per seconde). De lampen hebben dus net iets andere kleuren, zoals rood-oranje-geel naast elkaar. Daardoor krijg je kleurverloop op de muren dat langzaam door de kamer schuift. Het verschil is klein bij rustige muziek (±18°) en groter bij HOOG en in de drop (±44°).
-- **Lichtzwaai:** de felste plek schuift langzaam heen en weer over de lampen (4 maten per kant). Daardoor wandelt het licht door de kamer. De zwaai dimt alleen tússen de beats; de klap op de kick blijft op alle lampen vol.
-- **Verzadigd:** in groove en drop blijven de kleuren verzadigd (minimaal 86%), want wit of pastel zie je op een muur nauwelijks.
-- **Schokgolf bij de drop:** de inslag gaat van de middelste lamp naar buiten, de buitenste lampen krijgen hem 80 ms later. De eerste 2 maten van de drop blijven wel alle lampen samen, zonder zwaai.
-- **Rustige stukken:** ook daar loopt de kleurgolf, zacht.
-
-Gemeten op je eigen set: het tintverschil tussen de lampen ging van 0° naar ±60° (alleen in groove en drop), de beat-pieken zijn even fel gebleven en er zijn nog steeds geen plotselinge kleurwissels.
-
-## Nieuw in 5.2.0
-
-| | 5.0.1 | 5.1.0 | 5.2.0 |
-|---|---|---|---|
-| Tempo goed (Creamfields / eigen set)* | 65% / 77% | 95% / 92% | 95% / 94% |
-| Grote drops herkend | 29/40 / 17/26 | 31/40 / 20/26 | 32/40 / 20/26 |
-| Valse drops | 27 / 24 | 5 / 11 | 5 / 9 |
-| Plotselinge kleurwissels per minuut (eigen set) | ±2,7 | ±2,7 | 0 |
-| Plotseling wit per minuut (eigen set) | ±2,8 | ±2,8 | 0 |
-
-\* gemeten waar twee onafhankelijke tempometingen het eens zijn (betrouwbaarder dan in 5.1.0).
-
-- **Kleur verandert nooit meer ineens.** Nieuwe kleuren lopen in 8 s in (5 s bij een drop), ook bij patroonwissels. De witte klap bij de drop is vervangen door een inslag in de eigen kleur. Na een buildup (die wit eindigt) kleurt het licht in de drop langzaam weer in.
-- **Dikkere effecten:** nieuwe patronen `uitwaaier` en `offbeat`, nieuwe fills `stop`, `trap` en `dubbel`, buildup-effect `versnellen` en aftellen in de laatste maat van een buildup. De eerste 2 maten van een drop knallen alle lampen samen.
-- **Strakker op de beat:** het programma herkent een kick ~25 ms na de aanslag (gemeten op beide sets en in de tests). Het licht wordt nu zoveel eerder gestuurd, zodat het op de aanslag van de kick valt. **Stel de timing na deze update opnieuw af** met `kalibreren.bat`.
-- **Lows:** low-pass filter = 'tunnel' naar de middelste lamp; bas eruit met de EQ terwijl de beat doorloopt = midden ademt, buiten tikt mee.
-- **Drops:** een losse bas-klap in een breakdown die meteen weer weg is, wordt binnen een seconde ingetrokken (kleur gaat rustig terug) en blokkeert de echte drop daarna niet meer. Het tempo ligt aan het begin van een set sneller vast.
-
-## Nieuw in 5.1.0 (afgesteld op echte sets)
-
-Getest en afgesteld op twee echte house-sets van ruim een uur: Luuk van Dijk op Creamfields 2026 (131 BPM) en een eigen set met tempowissels (127-133 BPM).
-
-| | 5.0.1 | 5.1.0 |
-|---|---|---|
-| Tempo goed (Creamfields / eigen set) | 66% / 69% | 94% / 81% |
-| Grote drops herkend | 29/40 / 17/26 | 31/40 / 20/26 |
-| Valse drops (bas blijft daarna niet) | 27 / 24 | 5 / 11 |
-| Witte klappen per minuut | ±1,4 | ±0,75 |
-| Kleurwissels per minuut | ±2,5 | ±1,7 |
-
-- **Stabieler tempo:** het programma onthoudt het tempo van de laatste minuten en springt niet meer naar 'verkeerde' rasters (zoals 131 → 175 of 98 BPM) door gesyncopeerde bas en percussie.
-- **Minder valse drops:** een drop moet nu met kick én doorklinkende bas beginnen. Twijfelgevallen worden een fractie later bevestigd, en de beat-klok wordt daarbij op de echte kick gezet.
-- **Na een drop:** valt de bas weg, dan is de drop voorbij en komt hij niet meer 'terug' met een nieuwe witte klap en kleur.
-- **Geen echo-effect meer in de groove:** in house werd een doorlopende baslijn bijna altijd voor een echo aangezien.
-- **Rustiger:** geen buildup-licht bij buildups van een seconde, geen flip naar ambient bij een korte pauze in de kick, en een nieuwe kleur na een kort break hooguit eens per 30 s.
-
-## Nieuw in 5.0.1
-
-- **Dubbelklik `start.bat`** om de show te starten, en `kalibreren.bat` om de timing af te stellen.
-- **Je audio-ingang wordt onthouden.** Eén keer `--input "..."` gebruiken is genoeg; terug naar de standaard met `--input standaard`.
-- **Crasht niet meer midden in een set.** Valt de audio weg (kabel, driver), dan loopt het licht rustig door en verbindt het programma vanzelf opnieuw. Fouten in de analyse worden opgevangen en in het logboek gezet.
-- **Logboek `lsc_dj.log`.** Daarin staat wat het programma hoorde en deed: BPM en toonsoort, buildups, drops (en waarom), effecten, verbindingsproblemen. Handig om na een set terug te kijken waar een drop of buildup herkend werd.
-- **Opname voor analyse:** `python lsc_dj.py run --opname set.wav` neemt op wat het programma hoort. Later kun je precies dezelfde show zonder lampen naspelen met `python lsc_dj.py run --sim --file set.wav` (of het bestand opsturen om het te laten verbeteren).
-- **Minder valse drops:** een drop telt alleen als hij op een beat valt (als de kick tot vlak ervoor doorliep) en een kick-roll met een pauze geeft geen drop meer. Getest: bas 1½–2 maten eruit draaien met de EQ of een losse sub-stoot geeft geen drop.
-- **Betere BPM- en kick-herkenning** (sinds de vorige versie): op 0,05 BPM nauwkeurig, ook als er kicks gemist worden of als de baslijn tussen de kicks zit.
-
-## Draaien
-
+Double-click **`start.bat`**, or:
 ```
 python lsc_dj.py run
 ```
+That's all. Stop with **Ctrl+C**. Your saved timing, control mode, style and colours are used automatically.
 
-Dat is alles. Stoppen met **Ctrl+C**. De opgeslagen timing en aanstuurmodus worden automatisch gebruikt.
+Other options (usually not needed):
 
-Andere opties (meestal niet nodig):
-
-| Optie | Wat |
+| Option | What |
 |---|---|
-| `--input "DDJ"` | specifieke audio-uitgang/ingang (deel van de naam); `python lsc_dj.py audio` toont ze |
-| `--mic` | via een microfoon bij de speakers |
-| `--stijl mix` / `wild` / `rustig` | `mix` (standaard): fel op de beat, snel terug. `wild`: nog dieper en sneller. `rustig`: vloeiende golf. Wordt opgeslagen |
-| `--no-key` | kleur niet laten afhangen van de toonsoort |
-| `--gamma 2` | helderheidscurve voor het oog; probeer 1.8–2.2 als het dimmen 'bovenin' weinig verschil lijkt te maken (wordt opgeslagen) |
-| `--sim --file track.wav` | testen zonder lampen |
-| `--osc 8000` | optionele rekordbox-koppeling (zie onder) |
+| `--input "DDJ"` | a specific audio output/input (part of its name); `python lsc_dj.py audio` lists them. Remembered; back to the default with `--input default` |
+| `--mic` | listen through a microphone near the speakers |
+| `--style mix` / `wild` / `calm` | `mix` (default): bright on the beat, quickly back. `wild`: deeper and faster. `calm`: flowing wave. Saved |
+| `--theme auto` / `neon` / ... | colours: `auto` follows the music; `warm`, `fire`, `sunset`, `neon`, `ocean`, `toxic`, `rave` are fixed palettes. Saved |
+| `--max-brightness 0.6` | never brighter than 60% (small room). Saved |
+| `--safe` | at most 3 flashes per second (photosensitive epilepsy) |
+| `--no-key` | don't let the colour depend on the key of the music |
+| `--gamma 2` | brightness curve for the eye; try 1.8–2.2 when dimming near the top makes little visible difference (saved) |
+| `--record set.wav` | record what the program hears, to analyze it afterwards (see below) |
+| `--sim` | no lamps: the colours are shown in the terminal |
+| `--sim --file track.wav` | test with a file instead of live audio, without lamps |
+| `--web-port 8766` / `--no-web` | other port for the dashboard / no dashboard |
+| `--osc 8000` | optional rekordbox link (see below) |
 
-**Audio bij DJen:** het programma neemt standaard op wat je pc afspeelt (loopback). Gebruik je rekordbox met een controller (ASIO), zet dan in rekordbox **PC MASTER OUT** aan: de mix gaat dan óók naar een Windows-uitgang die het programma kan afluisteren (kies die met `--input` als het niet je standaarduitgang is). Of gebruik `--mic`.
+**Audio when DJing:** by default the program listens to what your PC plays (loopback). If you use rekordbox
+with a controller (ASIO), turn on **PC MASTER OUT** in rekordbox: the mix then *also* goes to a Windows
+output the program can listen to (pick it with `--input` if it isn't your default output). Or use `--mic`.
 
-## Op de beat afstellen (één keer, en opnieuw na deze update)
+## Dashboard on your phone
 
+When the show starts, the terminal shows a link (and a QR code) like `http://192.168.1.10:8765/?k=...`.
+Open it on your phone (same wifi as the PC) or on the PC itself. You see:
+
+- the lamps live, the tempo, the key, the level (LOW/MID/HIGH), the energy and where you are in the phrase
+- **Timing**: buttons for when the light comes after or before the kick, and calibration mode
+- **Light**: style, colour theme, "new colour", maximum brightness and **normal light** (pauses the show
+  with a calm warm light; switch it off and the show fades back in)
+- **What happened**: drops, buildups, effects, setting changes
+
+Changes are saved and used next time. The `?k=...` part is a secret key that is made once: without it
+nobody else on the network can change your lights. Windows may ask whether Python may use the network the
+first time: allow **Private networks**, otherwise your phone can't connect. For the QR code in the terminal
+the `qrcode` package is needed (it is in `requirements.txt`).
+
+## Tune the timing to the beat (once)
+
+Double-click **`calibrate.bat`**, or:
 ```
-python lsc_dj.py run --kalibreer
+python lsc_dj.py run --calibrate
 ```
+Play a track with a clear kick. All lamps now only flash white on the beat. Use the keys (or the buttons on
+the dashboard):
 
-Zet een nummer op met een duidelijke kick. Alle lampen flitsen nu alleen wit op de beat. De tempo- en kick-herkenning is in deze versie verbeterd, dus stel de timing na het updaten opnieuw af. Alleen in deze modus werken toetsen:
-
-| Toets | |
+| Key | |
 |---|---|
-| `[` / `{` | flits komt **na** de kick: 10 / 50 ms eerder sturen |
-| `]` / `}` | flits komt **vóór** de kick: 10 / 50 ms later sturen |
-| `m` | andere aanstuurmodus: `colour` → `control` → `music` (kies de strakste) |
-| `q` | stoppen en opslaan in `instellingen.json` |
+| `[` / `{` | flash comes **after** the kick: send 10 / 50 ms earlier |
+| `]` / `}` | flash comes **before** the kick: send 10 / 50 ms later |
+| `m` | another control mode: `colour` → `control` → `music` (pick the tightest) |
+| `q` | stop and save to `settings.json` |
 
-In `colour` laten veel Tuya-lampen zelf een zachte overgang zien, wat als vertraging voelt; `control` en `music` springen direct.
+In `colour` mode many Tuya bulbs show a soft transition by themselves, which feels like a delay; `control`
+and `music` jump instantly.
 
-**Lampen lopen niet gelijk?** `python lsc_dj.py test` meet per lamp de reactietijd en stelt een `"delay_ms"` voor in `lampen.json`.
+**Lamps not in step with each other?** `python lsc_dj.py test` measures the response time of every lamp and
+suggests a `"delay_ms"` for the faster ones in `lamps.json`.
 
-## rekordbox-koppeling (optioneel, experimenteel)
+## Analyze a recording of your set
 
-**Wat kan niet:** de Lighting-modus van rekordbox stuurt alleen DMX512 (via een RB-DMX1, DDJ-FLX10 of ENTTEC-interface) en kan dus niet rechtstreeks wifi-lampen aansturen. De frasedata van rekordbox komt ook niet naar buiten via een officiële route zonder SoundSwitch (betaald, apart abonnement).
+Record what the program hears during a set:
+```
+python lsc_dj.py run --record myset.wav
+```
+Afterwards, drag `myset.wav` onto **`analyze.bat`**, or run:
+```
+python lsc_dj.py analyze myset.wav
+```
+This runs the whole recording through exactly the same analysis and light show as the live show, about 30
+times faster than real time, and opens `myset.lightshow.html` in your browser:
 
-**Wat wel kan:** het losse open-source programma [rkbx_link](https://github.com/grufkork/rkbx_link) leest de beatgrid en frasedata uit rekordbox en stuurt die door als OSC. Dit programma kan dat ontvangen en gebruikt het om beat, maat en frase *exact* vast te zetten in plaats van te schatten uit de audio. Voor de rest (buildup, drop, effecten, kleur) blijft de audio-analyse gebruikt worden. Komt er geen OSC-data binnen, dan valt alles automatisch terug op alleen audio.
+- summary: length, tempo, keys, number of drops/buildups/breakdowns, and how the set was split into parts
+- a timeline of the whole set (zoom with the mouse wheel, drag to scroll): loudness and kicks, the part of
+  the music, the colour of every lamp, the tempo, and red lines at the drops
+- a preview: press play and you hear the recording while the lamps on screen do what your real lamps would
+  do (keep the report next to the recording)
+- a list of everything the program heard and did; click a line to jump there
 
-1. Installeer en start rkbx_link volgens zijn eigen README (Windows, werkt met bepaalde rekordbox-versies).
-2. Zet in rkbx_link het OSC-doel op `127.0.0.1` poort `8000` en zet de beat-, tijd- en fraseberichten aan (staan standaard uit).
-3. Start dit programma met `python lsc_dj.py run --osc 8000`. In de statusregel verschijnt `RBX` zodra er data binnenkomt. Kies met `--osc-deck 1` een specifiek deck (standaard `master`).
+**Missed a drop, or a drop that wasn't there?** Write down the time. Recordings with those moments are what
+the drop detection needs to get better.
 
-**Let op, ongetest:** dit is getest met een nagemaakte rkbx_link-zender, **niet** met echte rekordbox of rkbx_link. rkbx_link is een onofficiële tool die in het geheugen van rekordbox leest; hij werkt alleen met bepaalde rekordbox-versies en kan bij een update stuk gaan. Of rekordbox dit toestaat, valt buiten wat ik kon controleren: lees de voorwaarden zelf en gebruik het op eigen risico. Werkt het niet, draai dan zonder `--osc`; je mist dan niets behalve de exacte maatgrenzen.
+WAV works always (8/16/24/32-bit and float). mp3, flac and m4a work when [ffmpeg](https://ffmpeg.org) is
+installed. Any WAV/mp3 of a mix works, it doesn't have to be recorded by the program.
 
-## Knippert het toch?
+## Updating from 1.0.0
 
-Bij het stoppen (Ctrl+C) toont het programma een **knipper-overzicht**: welke effecten sprongen in helderheid maakten *tussen* de beats, en hoe vaak een lamp opnieuw moest verbinden (wifi). Stuur dat overzicht door als er iets knippert wat niet hoort.
+- Your `instellingen.json` and `lampen.json` are taken over automatically into `settings.json` and
+  `lamps.json` the first time 2.0 runs. The old files are left alone; delete them once 2.0 works for you.
+- The saved latency is corrected for the 1.0.0 bug, so the timing is exactly what you had at the end of your
+  last session. Check it once with `calibrate.bat` anyway.
+- Command names are English now: `--kalibreer` → `--calibrate`, `--stijl rustig` → `--style calm`,
+  `--opname` → `--record`, `--input standaard` → `--input default`. `start.bat` and `calibrate.bat` are
+  updated.
 
-## Goed om te weten
+## rekordbox link (optional, experimental)
 
-- **Wifi-lampen zijn geen DMX.** Per lamp lukt ongeveer 8 à 12 updates per seconde. Gaan de lampen haperen, probeer dan `--max-rate 7`.
-- Geef de lampen een **vast IP** in je router en zorg voor een goed 2.4 GHz-signaal.
-- **Toonsoort-kleuren zijn experimenteel.** Bij muziek zonder duidelijke toonsoort kan de kleurkeuze minder logisch zijn; `--no-key` geeft vaste, goed passende kleuren.
-- Krijg je op Windows een fout met `fromstring`? Dan helpt `pip install "numpy<2"`.
-- Getest is alleen met nagemaakte tracks en een nagemaakt lamp-apparaat; op echte muziek kan het nodig zijn de timing nog eens af te stellen met `--kalibreer`.
+**What doesn't work:** rekordbox's Lighting mode only sends DMX512 (through an RB-DMX1, DDJ-FLX10 or ENTTEC
+interface), so it can't drive wifi bulbs directly. rekordbox's phrase data also doesn't come out through an
+official route without SoundSwitch (paid, separate subscription).
+
+**What does work:** the separate open-source program [rkbx_link](https://github.com/grufkork/rkbx_link) reads
+the beat grid and phrase data from rekordbox and sends it as OSC. This program can receive that and uses it to
+pin beat, bar and phrase *exactly* instead of estimating them from the audio. Everything else (buildup,
+drop, effects, colour) still comes from the audio analysis. Without OSC data everything falls back to audio
+only.
+
+1. Install and start rkbx_link following its own README (Windows, works with specific rekordbox versions).
+2. In rkbx_link set the OSC target to `127.0.0.1` port `8000` and switch on the beat, time and phrase
+   messages (they are off by default).
+3. Start this program with `python lsc_dj.py run --osc 8000`. The status line shows `RBX` as soon as data
+   arrives. Pick a specific deck with `--osc-deck 1` (default `master`).
+
+**Note, untested:** this was tested with a simulated rkbx_link sender, **not** with real rekordbox or
+rkbx_link. rkbx_link is an unofficial tool that reads rekordbox's memory; it only works with certain rekordbox
+versions and can break after an update. Whether rekordbox allows this is outside what could be checked: read
+the terms yourself and use it at your own risk. If it doesn't work, run without `--osc`; you only miss the
+exact bar boundaries.
+
+## Does it flicker anyway?
+
+When you stop (Ctrl+C) the program shows a **flicker check**: which effects made brightness jumps *between*
+the beats, and how often a lamp had to reconnect (wifi). The analysis report shows the same. Send that
+overview along when something flickers that shouldn't.
+
+## Good to know
+
+- **Wifi bulbs are not DMX.** Each lamp manages about 8 to 12 updates per second. If the lamps stutter, try
+  `--max-rate 7`.
+- Give the lamps a **fixed IP address** in your router and make sure they have a good 2.4 GHz signal.
+- **Key colours are experimental.** With music without a clear key the colour choice can be less logical;
+  `--no-key` or a fixed theme gives steady, well-matching colours.
+- Everything the program heard and did during a show is in `lsc_dj.log`.
+- Getting an error about `fromstring` on Windows? `pip install "numpy<2"` helps.
+
+## For developers
+
+The code is in the `lscdj` package; `lsc_dj.py` only starts it (`python -m lscdj` works too).
+
+| Module | What |
+|---|---|
+| `analysis.py` | beat, tempo, bar/phrase, key, buildup and drop detection |
+| `show.py` | the light show (states, patterns, fills, buildups, room layer, colour) |
+| `engine.py` | analysis → rekordbox → show → pause/brightness/safe mode; shared by `run` and `analyze` |
+| `lamps.py` | Tuya protocol, one thread per lamp |
+| `audio.py` | live audio (soundcard loopback/mic) and audio files |
+| `dashboard.py`, `web/dashboard.html` | phone dashboard (standard library web server + Server-Sent Events) |
+| `report.py`, `web/report.html` | set analysis and HTML report |
+| `cli.py`, `settings.py`, `rekordbox.py` | commands, settings files, rkbx_link OSC |
+
+Tests (no lamps or audio device needed; they use synthetic DJ tracks with known beats and drops from
+`tests/synth.py` and simulated lamps):
+```
+pip install pytest
+python -m pytest
+```
+`python tools/compare_v1.py` runs synthetic tracks through 1.0.0 (from the git tag) and through the current
+code and checks that every colour of every lamp is identical, frame by frame. The synthetic tracks are only
+used to check the program, never to tune it: the detection itself is unchanged since 1.0.0, which was tuned
+on real recordings.

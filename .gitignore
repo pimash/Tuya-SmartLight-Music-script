@@ -8,9 +8,9 @@ devices.json
 tinytuya.json
 snapshot.json
 lamps.json
-lampen.json
+lampen.json          # v1.0.0 name, taken over as lamps.json
 settings.json
-instellingen.json
+instellingen.json    # v1.0.0 name, taken over as settings.json
 *.tmp
 
 # Logs, recordings and reports
@@ -20,4 +20,3 @@ instellingen.json
 *.flac
 *.m4a
 *.lightshow.html
-*.lichtshow.html

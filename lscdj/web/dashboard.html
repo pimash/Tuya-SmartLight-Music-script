@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="nl">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -45,7 +45,7 @@
     text-transform: uppercase; background: #2a3142; }
   .m-ambient { background: #233056; color: #a9b9ff; } .m-groove { background: #123a25; color: #7ee2a8; }
   .m-buildup { background: #4a3109; color: #ffc46b; } .m-drop { background: #4c1414; color: #ff9b9b; }
-  .m-silence { background: #252b37; color: #9aa4b8; } .m-kalibreer { background: #e8ecf4; color: #10131a; }
+  .m-silence { background: #252b37; color: #9aa4b8; } .m-calibrate { background: #e8ecf4; color: #10131a; }
   .fx { color: var(--muted); font-size: 13px; }
   .kv { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; margin-top: 12px; font-size: 14px; }
   .kv span { color: var(--muted); }
@@ -92,7 +92,7 @@
   .log li:last-child { border-bottom: 0; }
   .log time { color: var(--muted); font-variant-numeric: tabular-nums; min-width: 44px; }
   .log .k-drop { color: #ff9b9b; font-weight: 650; } .log .k-mode { color: #c7cdda; }
-  .log .k-instelling { color: var(--muted); }
+  .log .k-setting { color: var(--muted); }
   footer { color: var(--muted); font-size: 12px; text-align: center; margin: 16px 0 8px; }
   .toast { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%) translateY(80px); background: #222a3d;
     border: 1px solid #39425c; padding: 9px 14px; border-radius: 12px; transition: transform 200ms; font-size: 14px; }
@@ -105,82 +105,82 @@
 </head>
 <body>
 <div class="gate card" id="gate" hidden>
-  <h2>Dashboard openen</h2>
-  <p class="hint">Gebruik de link die het programma in de terminal laat zien, of vul hieronder de code in
-    (het deel na <b>?k=</b>).</p>
+  <h2>Open dashboard</h2>
+  <p class="hint">Use the link the program shows in the terminal, or enter the code below
+    (the part after <b>?k=</b>).</p>
   <input id="gateIn" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="code">
-  <button class="primary" id="gateBtn">Openen</button>
+  <button class="primary" id="gateBtn">Open</button>
 </div>
 
 <div class="wrap" id="app" hidden>
   <header>
     <h1>LSC DJ Sync</h1>
-    <span class="pill" id="conn"><i></i><span>verbinden…</span></span>
+    <span class="pill" id="conn"><i></i><span>connecting…</span></span>
     <div class="bpm"><b id="bpm">--</b><span>BPM</span></div>
   </header>
 
-  <section class="stage" id="stage" aria-label="Lampen"></section>
+  <section class="stage" id="stage" aria-label="Lamps"></section>
 
   <div class="grid">
     <section class="card">
-      <h2>Nu in de muziek</h2>
+      <h2>Now in the music</h2>
       <div class="row"><span class="chip" id="mode">--</span><span class="fx" id="fx"></span></div>
       <div class="kv">
-        <span>Toonsoort</span><b id="key">--</b>
-        <span>Niveau</span><b id="niveau">--</b>
-        <span>Energie</span><div class="bar"><div id="energy"></div></div>
+        <span>Key</span><b id="key">--</b>
+        <span>Level</span><b id="level">--</b>
+        <span>Energy</span><div class="bar"><div id="energy"></div></div>
         <span>Beat</span><div class="dots" id="beats"><i class="one"></i><i></i><i></i><i></i></div>
-        <span>Frase</span><div class="cells" id="cells"></div>
+        <span>Phrase</span><div class="cells" id="cells"></div>
       </div>
     </section>
 
     <section class="card">
       <h2>Timing (latency)</h2>
       <div class="row"><div class="big"><span id="lat">--</span><small>ms</small></div></div>
-      <p class="hint">Zet een nummer met een duidelijke kick op en kijk naar de lampen (in de kalibreermodus
-        flitsen ze alleen wit op de beat).</p>
+      <p class="hint">Play a track with a clear kick and watch the lamps (in calibration mode they only
+        flash white on the beat).</p>
       <div class="tbtns">
-        <div class="lbl">Licht komt <b>ná</b> de kick<small>eerder sturen</small></div>
+        <div class="lbl">Light comes <b>after</b> the kick<small>send earlier</small></div>
         <button data-lat="10">+10</button><button data-lat="50">+50</button>
       </div>
       <div class="tbtns">
-        <div class="lbl">Licht komt <b>vóór</b> de kick<small>later sturen</small></div>
+        <div class="lbl">Light comes <b>before</b> the kick<small>send later</small></div>
         <button data-lat="-10">−10</button><button data-lat="-50">−50</button>
       </div>
       <div class="toggle">
-        <div class="t">Kalibreermodus<small>alleen een witte flits op elke beat</small></div>
-        <button class="switch" id="calib" aria-pressed="false" aria-label="Kalibreermodus"></button>
+        <div class="t">Calibration mode<small>only a white flash on every beat</small></div>
+        <button class="switch" id="calib" aria-pressed="false" aria-label="Calibration mode"></button>
       </div>
       <div class="field">
-        <label>Aanstuurmodus van de lampen</label>
+        <label>Lamp control mode (pick the tightest one)</label>
         <div class="seg" id="dp"></div>
       </div>
     </section>
 
     <section class="card">
-      <h2>Licht</h2>
+      <h2>Light</h2>
       <div class="field" style="margin-top:0">
-        <label>Stijl</label>
-        <div class="seg" id="stijl"></div>
+        <label>Style</label>
+        <div class="seg" id="style"></div>
       </div>
       <div class="field">
-        <label>Kleuren</label>
+        <label>Colours</label>
         <div class="themes" id="themes"></div>
       </div>
-      <div class="row" style="margin-top:10px"><button id="newColor">Nieuwe kleur</button></div>
+      <div class="row" style="margin-top:10px"><button id="newColor">New colour</button></div>
       <div class="field">
-        <label>Maximale helderheid: <b id="maxv">100%</b></label>
+        <label>Maximum brightness: <b id="maxv">100%</b></label>
         <input type="range" id="maxb" min="5" max="100" step="5" value="100">
       </div>
       <div class="toggle">
-        <div class="t">Gewoon licht<small>show pauzeren (warm licht); de analyse loopt door</small></div>
-        <button class="switch" id="pauze" aria-pressed="false" aria-label="Gewoon licht"></button>
+        <div class="t">Normal light<small>pause the show (warm light); the analysis keeps running</small></div>
+        <button class="switch" id="pause" aria-pressed="false" aria-label="Normal light"></button>
       </div>
     </section>
 
     <section class="card">
-      <h2>Wat er gebeurde</h2>
-      <ul class="log" id="log"><li><span class="hint">Nog niets…</span></li></ul>
+      <h2>What happened</h2>
+      <ul class="log" id="log"><li><span class="hint">Nothing yet…</span></li></ul>
     </section>
   </div>
   <footer id="foot">LSC DJ Sync __VERSION__</footer>
@@ -189,7 +189,7 @@
 
 <script>
 "use strict";
-const THEMAS = __THEMAS__, STIJLEN = __STIJLEN__, DP_MODES = __DP_MODES__;
+const THEMES = __THEMES__, STYLES = __STYLES__, DP_MODES = __DP_MODES__;
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
 let token = params.get("k") || localStorage.getItem("lscdj_token") || "";
@@ -220,35 +220,35 @@ function buildStatic() {
     }
   };
   seg($("dp"), DP_MODES, "dp");
-  seg($("stijl"), STIJLEN, "stijl");
+  seg($("style"), STYLES, "style");
   const th = $("themes"); th.innerHTML = "";
-  for (const [name, hues] of Object.entries(THEMAS)) {
+  for (const [name, hues] of Object.entries(THEMES)) {
     const b = document.createElement("button");
     b.className = "theme"; b.dataset.v = name; b.setAttribute("aria-pressed", "false");
     b.innerHTML = `<div class="sw" style="background:${themeSwatch(hues)}"></div>${name}`;
-    b.onclick = () => send({ thema: name });
+    b.onclick = () => send({ theme: name });
     th.appendChild(b);
   }
   document.querySelectorAll("[data-lat]").forEach((b) =>
     b.onclick = () => send({ latency_delta: Number(b.dataset.lat) }));
-  $("calib").onclick = () => send({ kalibreer: $("calib").getAttribute("aria-pressed") !== "true" });
-  $("pauze").onclick = () => send({ pauze: $("pauze").getAttribute("aria-pressed") !== "true" });
-  $("newColor").onclick = () => send({ nieuwe_kleur: true }, "Nieuwe kleur komt eraan");
+  $("calib").onclick = () => send({ calibrate: $("calib").getAttribute("aria-pressed") !== "true" });
+  $("pause").onclick = () => send({ pause: $("pause").getAttribute("aria-pressed") !== "true" });
+  $("newColor").onclick = () => send({ new_colour: true }, "New colour on its way");
   let rt = null;
   $("maxb").oninput = () => {
     $("maxv").textContent = $("maxb").value + "%";
-    clearTimeout(rt); rt = setTimeout(() => send({ max_helderheid: Number($("maxb").value) / 100 }, null), 150);
+    clearTimeout(rt); rt = setTimeout(() => send({ max_brightness: Number($("maxb").value) / 100 }, null), 150);
   };
 }
 
-async function send(cmd, okMsg = "Opgeslagen") {
+async function send(cmd, okMsg = "Saved") {
   try {
     const r = await fetch(`/api/set?k=${encodeURIComponent(token)}`, {
       method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(cmd) });
     const j = await r.json().catch(() => ({}));
-    if (!r.ok) { toast(j.fout || `Fout ${r.status}`); if (r.status === 403) showGate(); return; }
+    if (!r.ok) { toast(j.error || `Error ${r.status}`); if (r.status === 403) showGate(); return; }
     if (okMsg) toast(okMsg);
-  } catch (e) { toast("Geen verbinding met het programma"); }
+  } catch (e) { toast("No connection to the program"); }
 }
 
 function setPressed(container, value) {
@@ -280,7 +280,7 @@ function renderLamps(lamps) {
     dot.className = l.ok ? "" : "bad";
     const rtt = l.rtt != null ? ` · ${l.rtt} ms` : "";
     txt.textContent = (l.name || `lamp ${i + 1}`) + (l.ok ? rtt : "");
-    el.title = l.ok ? `${l.name}${rtt}${l.rate != null ? ` · ${l.rate}/s` : ""}` : `${l.name}: ${l.err || "niet verbonden"}`;
+    el.title = l.ok ? `${l.name}${rtt}${l.rate != null ? ` · ${l.rate}/s` : ""}` : `${l.name}: ${l.err || "not connected"}`;
   });
 }
 
@@ -288,10 +288,10 @@ function render(s) {
   last = s;
   $("bpm").textContent = s.bpm ? s.bpm.toFixed(1) : "--";
   const mode = $("mode");
-  mode.textContent = s.mode_naam || s.mode; mode.className = `chip m-${s.mode}`;
+  mode.textContent = s.mode_name || s.mode; mode.className = `chip m-${s.mode}`;
   $("fx").textContent = s.fx || "";
   $("key").textContent = s.key || "--";
-  $("niveau").textContent = s.niveau || "--";
+  $("level").textContent = s.level || "--";
   $("energy").style.width = `${Math.round(100 * Math.max(0, Math.min(1, s.energy)))}%`;
   const dots = $("beats").children;
   for (let i = 0; i < 4; i++) dots[i].classList.toggle("on", i === s.beat_in_bar && s.bpm > 0);
@@ -304,20 +304,20 @@ function render(s) {
   renderLamps(s.lamps || []);
   const st = s.settings || {};
   $("lat").textContent = st.latency_ms != null ? st.latency_ms : "--";
-  $("calib").setAttribute("aria-pressed", String(!!st.kalibreer));
-  $("pauze").setAttribute("aria-pressed", String(!!st.pauze));
+  $("calib").setAttribute("aria-pressed", String(!!st.calibrate));
+  $("pause").setAttribute("aria-pressed", String(!!st.pause));
   setPressed($("dp"), s.dp || "");
-  setPressed($("stijl"), st.stijl || "");
-  setPressed($("themes"), st.thema || "");
-  if (document.activeElement !== $("maxb") && st.max_helderheid != null) {
-    $("maxb").value = Math.round(st.max_helderheid * 100); $("maxv").textContent = $("maxb").value + "%";
+  setPressed($("style"), st.style || "");
+  setPressed($("themes"), st.theme || "");
+  if (document.activeElement !== $("maxb") && st.max_brightness != null) {
+    $("maxb").value = Math.round(st.max_brightness * 100); $("maxv").textContent = $("maxb").value + "%";
   }
   const ev = (s.events || []).slice().reverse();
   const log = $("log");
   const sig = ev.map((e) => e.t + e.text).join("|");
   if (log.dataset.sig !== sig) {
     log.dataset.sig = sig;
-    log.innerHTML = ev.length ? "" : `<li><span class="hint">Nog niets…</span></li>`;
+    log.innerHTML = ev.length ? "" : `<li><span class="hint">Nothing yet…</span></li>`;
     for (const e of ev) {
       const li = document.createElement("li");
       const tm = document.createElement("time"); tm.textContent = mmss(e.t);
@@ -328,8 +328,8 @@ function render(s) {
   const acc = (s.lamps && s.lamps[0]) ? s.lamps[0].rgb : "#7c8cff";
   document.documentElement.style.setProperty("--accent", acc === "#000000" ? "#7c8cff" : acc);
   const bits = [`LSC DJ Sync ${s.version || ""}`];
-  if (s.rbx) bits.push("rekordbox gekoppeld");
-  if (s.errors) bits.push(`${s.errors} fout(en) opgevangen, zie lsc_dj.log`);
+  if (s.rbx) bits.push("rekordbox linked");
+  if (s.errors) bits.push(`${s.errors} error(s) caught, see lsc_dj.log`);
   $("foot").textContent = bits.join(" · ");
 }
 
@@ -343,7 +343,7 @@ function connect() {
   es.onopen = () => setConn("live", "live");
   es.onmessage = (m) => { lastMsg = Date.now(); try { render(JSON.parse(m.data)); } catch (e) { } };
   es.onerror = async () => {
-    setConn("dead", "verbinding weg…");
+    setConn("dead", "connection lost…");
     try { const r = await fetch(`/api/state?k=${encodeURIComponent(token)}`); if (r.status === 403) showGate(); }
     catch (e) { }
   };
@@ -362,7 +362,7 @@ function start() {
 
 $("gateBtn").onclick = () => { token = $("gateIn").value.trim(); if (token) start(); };
 $("gateIn").onkeydown = (e) => { if (e.key === "Enter") $("gateBtn").click(); };
-setInterval(() => { if (lastMsg && Date.now() - lastMsg > 3000) setConn("dead", "geen data"); }, 1000);
+setInterval(() => { if (lastMsg && Date.now() - lastMsg > 3000) setConn("dead", "no data"); }, 1000);
 if (token) start(); else showGate();
 </script>
 </body>

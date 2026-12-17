@@ -1,7 +1,7 @@
-"""Audio-invoer: live (loopback of microfoon via soundcard) of uit een bestand.
+"""Audio input: live (loopback or microphone via soundcard) or from a file.
 
-Bestanden worden in stukjes gelezen (ook een set van 2 uur past zo in weinig geheugen).
-WAV (8/16/24/32-bit, float) gaat altijd; mp3, flac, m4a enz. als ffmpeg geïnstalleerd is.
+Files are read in chunks (so even a 2-hour set fits in little memory).
+WAV (8/16/24/32-bit, float) always works; mp3, flac, m4a etc. when ffmpeg is installed.
 """
 import os
 import shutil
@@ -20,21 +20,21 @@ WAV_EXT = (".wav", ".wave")
 
 
 # --------------------------------------------------------------------------
-# Bestanden
+# Files
 # --------------------------------------------------------------------------
 class AudioFileError(Exception):
     pass
 
 
 class WavFile:
-    """Minimale RIFF/WAVE-lezer: PCM 8/16/24/32-bit en 32/64-bit float, ook WAVE_FORMAT_EXTENSIBLE."""
+    """Minimal RIFF/WAVE reader: PCM 8/16/24/32-bit and 32/64-bit float, also WAVE_FORMAT_EXTENSIBLE."""
 
     def __init__(self, path):
         self.path = path
         with open(path, "rb") as f:
             head = f.read(12)
             if len(head) < 12 or head[:4] != b"RIFF" or head[8:12] != b"WAVE":
-                raise AudioFileError("geen WAV-bestand (RIFF/WAVE)")
+                raise AudioFileError("not a WAV file (RIFF/WAVE)")
             fmt = None
             while True:
                 ch = f.read(8)
@@ -52,19 +52,19 @@ class WavFile:
                 else:
                     f.seek(size + (size % 2), 1)
             if fmt is None or not hasattr(self, "data_off"):
-                raise AudioFileError("WAV zonder 'fmt'- of 'data'-blok")
+                raise AudioFileError("WAV without a 'fmt' or 'data' chunk")
         tag, ch, sr, _, align, bits = struct.unpack("<HHIIHH", fmt[:16])
         if tag == 0xFFFE and len(fmt) >= 26:
-            tag = struct.unpack("<H", fmt[24:26])[0]          # subformaat (eerste 2 bytes van de GUID)
+            tag = struct.unpack("<H", fmt[24:26])[0]          # sub-format (first 2 bytes of the GUID)
         if tag not in (1, 3):
-            raise AudioFileError(f"WAV-codering {tag} wordt niet ondersteund (alleen PCM en float)")
+            raise AudioFileError(f"WAV encoding {tag} is not supported (only PCM and float)")
         if tag == 1 and bits not in (8, 16, 24, 32):
-            raise AudioFileError(f"{bits}-bit PCM wordt niet ondersteund")
+            raise AudioFileError(f"{bits}-bit PCM is not supported")
         if tag == 3 and bits not in (32, 64):
-            raise AudioFileError(f"{bits}-bit float wordt niet ondersteund")
+            raise AudioFileError(f"{bits}-bit float is not supported")
         self.float, self.bits, self.channels, self.sr = tag == 3, bits, max(1, ch), sr
         self.frame_bytes = max(align, self.channels * bits // 8)
-        # sommige programma's schrijven 0 of een te grote lengte als de opname niet netjes is afgesloten
+        # some programs write 0 or a too large length when a recording was not closed properly
         real = os.path.getsize(path) - self.data_off
         if self.data_len == 0 or self.data_len > real:
             self.data_len = real
@@ -93,7 +93,7 @@ class WavFile:
         return x.reshape(-1, self.channels).mean(axis=1)
 
     def chunks(self, frames=65536):
-        """Mono float32-stukken van (maximaal) 'frames' samples."""
+        """Mono float32 chunks of (at most) 'frames' samples."""
         with open(self.path, "rb") as f:
             f.seek(self.data_off)
             left = self.n_frames * self.frame_bytes
@@ -107,13 +107,13 @@ class WavFile:
 
 
 class FfmpegFile:
-    """Elk formaat dat ffmpeg kent (mp3, flac, m4a, aiff, ...), omgezet naar mono float32."""
+    """Any format ffmpeg knows (mp3, flac, m4a, aiff, ...), converted to mono float32."""
 
     def __init__(self, path, sr=44100):
         self.exe = shutil.which("ffmpeg")
         if not self.exe:
-            raise AudioFileError("dit formaat kan alleen met ffmpeg (niet gevonden). Zet het om naar WAV, "
-                                 "of installeer ffmpeg (https://ffmpeg.org) en zet het in je PATH")
+            raise AudioFileError("this format needs ffmpeg (not found). Convert it to WAV, "
+                                 "or install ffmpeg (https://ffmpeg.org) and add it to your PATH")
         self.path, self.sr, self.channels = path, sr, 1
         self.duration = self._probe_duration()
 
@@ -152,7 +152,7 @@ class FfmpegFile:
 
 def open_audio_file(path):
     if not os.path.exists(path):
-        raise AudioFileError(f"bestand niet gevonden: {path}")
+        raise AudioFileError(f"file not found: {path}")
     if path.lower().endswith(WAV_EXT):
         try:
             return WavFile(path)
@@ -164,7 +164,7 @@ def open_audio_file(path):
 
 
 def file_blocks(af, block):
-    """Blokken van precies 'block' samples (een laatste, onvolledig blok valt weg)."""
+    """Blocks of exactly 'block' samples (a last, incomplete block is dropped)."""
     rest = np.zeros(0, np.float32)
     for c in af.chunks():
         if len(rest):
@@ -179,7 +179,7 @@ def file_blocks(af, block):
 # Live
 # --------------------------------------------------------------------------
 class AudioSource:
-    """Levert mono float32-blokken aan. Standaard: loopback van je speaker-uitgang."""
+    """Delivers mono float32 blocks. Default: loopback of your speaker output."""
 
     def __init__(self, sr=44100, block=512, input_name=None, mic=False, wav_path=None, rec_path=None):
         self.sr, self.block = sr, block
@@ -190,7 +190,7 @@ class AudioSource:
             try:
                 self._file = open_audio_file(wav_path)
             except AudioFileError as e:
-                sys.exit(f"Kan {wav_path} niet lezen: {e}")
+                sys.exit(f"Cannot read {wav_path}: {e}")
             self.sr = self._file.sr
 
     def blocks(self):
@@ -202,7 +202,7 @@ class AudioSource:
         self.close()
 
     def _record(self, b):
-        """--opname: schrijf wat het programma hoort naar een wav (om later precies na te spelen)."""
+        """--record: write what the program hears to a wav (to replay it exactly later)."""
         try:
             if self._rec is None:
                 self._rec = wave.open(self.rec_path, "wb")
@@ -211,7 +211,7 @@ class AudioSource:
                 self._rec.setframerate(int(self.sr))
             self._rec.writeframes((np.clip(b, -1, 1) * 32767).astype(np.int16).tobytes())
         except Exception as e:
-            log(f"opname-fout: {e}")
+            log(f"recording error: {e}")
             self.rec_path = None
 
     def close(self):
@@ -223,7 +223,7 @@ class AudioSource:
             self._rec = None
 
     def _file_blocks(self):
-        """Bestand in echte tijd afspelen (zoals live), voor --sim --file."""
+        """Play a file in real time (like live), for --sim --file."""
         dt = self.block / self.sr
         nxt = time.monotonic()
         try:
@@ -234,7 +234,7 @@ class AudioSource:
                 nxt += dt
                 time.sleep(max(0.0, nxt - time.monotonic()))
         except AudioFileError as e:
-            print(f"\nFout bij lezen van {self.wav_path}: {e}")
+            print(f"\nError while reading {self.wav_path}: {e}")
 
     def _pick_device(self):
         import soundcard as sc
@@ -242,7 +242,7 @@ class AudioSource:
             for m in sc.all_microphones(include_loopback=True):
                 if self.input_name.lower() in m.name.lower():
                     return m
-            sys.exit(f"Geen audio-apparaat gevonden met '{self.input_name}'. Zie: python lsc_dj.py audio")
+            sys.exit(f"No audio device found matching '{self.input_name}'. See: python lsc_dj.py audio")
         if self.mic:
             return sc.default_microphone()
         spk = sc.default_speaker()
@@ -263,18 +263,18 @@ class AudioSource:
 
     def _live_blocks(self):
         dev = self._pick_device()
-        print(f"Audio-invoer: {dev.name}")
+        print(f"Audio input: {dev.name}")
         rates = ((self.sr, None), (48000, None), (44100, 2), (48000, 2), (96000, None))
         cm, rec, sr, err = self._open(dev, rates)
         if cm is None:
-            print(f"\nKan '{dev.name}' niet openen ({err}).")
-            print("Wordt de geluidskaart al door een ander programma gebruikt (bv. rekordbox via ASIO)?\n"
-                  "Zet in rekordbox 'PC MASTER OUT' aan en luister naar die uitgang, of gebruik --mic.")
+            print(f"\nCannot open '{dev.name}' ({err}).")
+            print("Is the sound card already in use by another program (e.g. rekordbox via ASIO)?\n"
+                  "Turn on 'PC MASTER OUT' in rekordbox and listen to that output, or use --mic.")
             sys.exit(1)
         self.sr = sr
         if sr != 44100:
-            print(f"   (geluidskaart draait op {sr} Hz)")
-        log(f"audio geopend: {dev.name} @ {sr} Hz")
+            print(f"   (sound card runs at {sr} Hz)")
+        log(f"audio opened: {dev.name} @ {sr} Hz")
         while runtime.running():
             try:
                 d = rec.record(numframes=self.block)
@@ -282,16 +282,16 @@ class AudioSource:
                     d = d.mean(axis=1)
                 yield d.astype(np.float32)
             except Exception as e:
-                # audio weggevallen (kabel, driver, apparaat even weg): niet crashen, opnieuw verbinden
-                log(f"audio weggevallen: {e}")
-                print(f"\nAudio weggevallen ({e}); opnieuw verbinden...")
+                # audio dropped out (cable, driver, device briefly gone): don't crash, reconnect
+                log(f"audio dropped out: {e}")
+                print(f"\nAudio dropped out ({e}); reconnecting...")
                 try:
                     cm.__exit__(None, None, None)
                 except Exception:
                     pass
                 cm = None
                 while runtime.running() and cm is None:
-                    yield np.zeros(self.block, np.float32)        # licht loopt rustig door
+                    yield np.zeros(self.block, np.float32)        # the light carries on calmly
                     time.sleep(1.0)
                     try:
                         dev = self._pick_device()
@@ -299,8 +299,8 @@ class AudioSource:
                         continue
                     cm, rec, sr2, err = self._open(dev, ((self.sr, None), (self.sr, 2)))
                 if cm is not None:
-                    log("audio weer verbonden")
-                    print("Audio weer verbonden.")
+                    log("audio reconnected")
+                    print("Audio reconnected.")
         if cm is not None:
             try:
                 cm.__exit__(None, None, None)
@@ -310,10 +310,10 @@ class AudioSource:
 
 def list_audio():
     import soundcard as sc
-    print("Speakers (uitgangen):")
+    print("Speakers (outputs):")
     for s in sc.all_speakers():
         print("   ", s.name)
-    print("\nInvoer (gebruik een deel van de naam met --input):")
+    print("\nInputs (use part of the name with --input):")
     for m in sc.all_microphones(include_loopback=True):
-        tag = "[loopback]" if getattr(m, "isloopback", False) else "[microfoon]"
+        tag = "[loopback]" if getattr(m, "isloopback", False) else "[microphone]"
         print("   ", tag, m.name)

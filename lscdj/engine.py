@@ -1,7 +1,7 @@
-"""De verwerkingsketen per audioblok: analyse -> (rekordbox) -> lichtshow -> uitvoer.
+"""The processing chain per audio block: analysis -> (rekordbox) -> light show -> output.
 
-Zowel de live show (`run`) als de set-analyse (`analyse`) gebruiken deze klasse, zodat het rapport
-precies laat zien wat de lampen live zouden doen.
+Both the live show (`run`) and the set analysis (`analyze`) use this class, so the report shows
+exactly what the lamps would do live.
 """
 import math
 import traceback
@@ -9,43 +9,81 @@ from collections import deque
 
 from .analysis import Analyzer
 from .runtime import log
-from .show import ATTACK_COMP, NIVEAU_NAAM, STIJLEN, THEMAS, Show
+from .show import ATTACK_COMP, LEVEL_NAMES, STYLES, THEMES, Show
 from .util import clip, hsv_to_hex, lerp_hue
 
-PAUZE_KLEUR = (30.0, 0.45, 0.6)      # 'gewoon licht': warm wit-achtig, rustig
-MODE_NAAM = {"ambient": "rustig stuk", "groove": "groove", "buildup": "buildup", "drop": "drop",
-             "silence": "stilte", "kalibreer": "kalibreren"}
-DROP_NAAM = {"buildup": "na buildup", "return": "bas terug na breakdown"}
+PAUSE_COLOUR = (30.0, 0.45, 0.6)     # 'normal light': warm, whitish, calm
+MODE_NAMES = {"ambient": "quiet part", "groove": "groove", "buildup": "buildup", "drop": "drop",
+              "silence": "silence", "calibrate": "calibrating"}
+DROP_KIND_NAMES = {"buildup": "after buildup", "return": "bass back after breakdown"}
 MAX_LATENCY_MS = 425.0
 
 
+class FlashLimiter:
+    """--safe: at most 3 flashes per second per lamp (guideline for photosensitive epilepsy).
+
+    A flash is the brightness rising more than DELTA above its last low point. A new flash may only
+    start 1/3 s after the previous one; until then the lamp may get darker, but brighter only up to
+    DELTA above the low point. In v1.0.0 --safe only slowed down the (since removed) manual strobe.
+    """
+    DELTA = 0.2
+
+    def __init__(self, n, max_per_s=3.0):
+        self.min_gap = 1.0 / max_per_s + 0.005
+        self.t_rise = [-99.0] * n
+        self.low = [None] * n
+        self.rising = [False] * n
+        self.prev = [0.0] * n
+
+    def apply(self, colours, now):
+        out = []
+        for i, (h, s, v) in enumerate(colours):
+            if self.rising[i] and v < self.prev[i] - 0.01:
+                self.rising[i] = False                  # the flash is over: from here on track the low point
+                self.low[i] = v
+            if not self.rising[i]:
+                lo = v if self.low[i] is None else min(self.low[i], v)
+                self.low[i] = lo
+                if v - lo > self.DELTA:
+                    if now - self.t_rise[i] >= self.min_gap:
+                        self.rising[i] = True
+                        self.t_rise[i] = now
+                    else:
+                        v = lo + self.DELTA             # too soon after the previous flash
+            self.prev[i] = v
+            out.append((h, s, v))
+        return out
+
+
 def latency_to_lead(latency_ms):
-    """Latency (vertraging wifi + lamp, ms) -> hoe ver vóór de beat het licht gestuurd wordt (s)."""
+    """Latency (wifi + lamp delay, ms) -> how far ahead of the beat the light is sent (s)."""
     return clip(float(latency_ms), 0.0, MAX_LATENCY_MS) / 1000.0 + ATTACK_COMP
 
 
 def lead_to_latency(lead):
+    """Inverse of latency_to_lead. v1.0.0 saved the lead itself, so the light moved 25 ms per session."""
     return round((lead - ATTACK_COMP) * 1000.0)
 
 
 class Engine:
     def __init__(self, sr, block, n_lamps, latency_ms=100.0, *, max_rate=10.0, safe=False, phrase=8,
-                 use_key=True, sens=1.0, stijl="mix", thema="auto", max_helderheid=1.0, rbx=None, now=0.0,
+                 use_key=True, sens=1.0, style="mix", theme="auto", max_brightness=1.0, rbx=None, now=0.0,
                  max_events=400, log_events=True):
         self.an = Analyzer(sr=sr, block=block, sensitivity=sens, lead=latency_to_lead(latency_ms),
                            phrase=phrase, use_key=use_key)
         self.show = Show(n_lamps, max_rate, safe=safe, now=now)
         self.show.phrase_len = phrase
-        self.show.stijl = stijl if stijl in STIJLEN else "mix"
-        if thema in THEMAS and thema != "auto":
-            self.show.set_theme(thema, now, instant=True)
+        self.show.style = style if style in STYLES else "mix"
+        if theme in THEMES and theme != "auto":
+            self.show.set_theme(theme, now, instant=True)
         self.n = n_lamps
         self.phrase = phrase
         self.rbx = rbx
         self.rbx_on = False
-        self.max_helderheid = clip(float(max_helderheid), 0.05, 1.0)
-        self.pauze = False
-        self._pauze_mix = 0.0
+        self.max_brightness = clip(float(max_brightness), 0.05, 1.0)
+        self.pause = False
+        self._pause_mix = 0.0
+        self.limiter = FlashLimiter(n_lamps) if safe else None
         self.events = deque(maxlen=max_events)
         self.log_events = log_events
         self.errors = 0
@@ -56,7 +94,7 @@ class Engine:
         self._last_bpm_log = -99.0
         self._now = now
 
-    # ------------------------------------------------------------------ instellingen
+    # ------------------------------------------------------------------ settings
     @property
     def latency_ms(self):
         return lead_to_latency(self.an.lead)
@@ -66,48 +104,49 @@ class Engine:
         return self.latency_ms
 
     def settings(self):
-        return {"latency_ms": self.latency_ms, "stijl": self.show.stijl, "thema": self.show.thema,
-                "max_helderheid": round(self.max_helderheid, 2), "kalibreer": bool(self.show.calib),
-                "pauze": bool(self.pauze)}
+        return {"latency_ms": self.latency_ms, "style": self.show.style, "theme": self.show.theme,
+                "max_brightness": round(self.max_brightness, 2), "calibrate": bool(self.show.calib),
+                "pause": bool(self.pause)}
 
     def apply(self, cmd, now):
-        """Wijziging uit het dashboard toepassen. Geeft terug wat er opgeslagen moet worden."""
+        """Apply a change from the dashboard. Returns what should be saved to settings.json."""
         save = {}
         if "latency_ms" in cmd:
             save["latency_ms"] = self.set_latency(cmd["latency_ms"])
         if "latency_delta" in cmd:
             save["latency_ms"] = self.set_latency(self.latency_ms + float(cmd["latency_delta"]))
-        if cmd.get("stijl") in STIJLEN:
-            self.show.stijl = cmd["stijl"]
-            save["stijl"] = self.show.stijl
-        if cmd.get("thema") in THEMAS:
-            self.show.set_theme(cmd["thema"], now)
-            save["thema"] = self.show.thema
-        if "max_helderheid" in cmd:
-            self.max_helderheid = clip(float(cmd["max_helderheid"]), 0.05, 1.0)
-            save["max_helderheid"] = round(self.max_helderheid, 2)
-        if "kalibreer" in cmd:
-            self.show.calib = bool(cmd["kalibreer"])
-        if "pauze" in cmd:
-            self.pauze = bool(cmd["pauze"])
-        if cmd.get("nieuwe_kleur"):
+        if cmd.get("style") in STYLES:
+            self.show.style = cmd["style"]
+            save["style"] = self.show.style
+        if cmd.get("theme") in THEMES:
+            self.show.set_theme(cmd["theme"], now)
+            save["theme"] = self.show.theme
+        if "max_brightness" in cmd:
+            self.max_brightness = clip(float(cmd["max_brightness"]), 0.05, 1.0)
+            save["max_brightness"] = round(self.max_brightness, 2)
+        if "calibrate" in cmd:
+            self.show.calib = bool(cmd["calibrate"])
+        if "pause" in cmd:
+            self.pause = bool(cmd["pause"])
+        if cmd.get("new_colour"):
             self.show.request_scene()
         if cmd:
-            self.note(self.ev["t"] if self.ev else 0.0, "instelling",
-                      "instelling: " + ", ".join(f"{k} = {v}" for k, v in cmd.items()))
+            parts = [f"latency = {self.latency_ms} ms"] if ("latency_ms" in cmd or "latency_delta" in cmd) else []
+            parts += [f"{k} = {v}" for k, v in cmd.items() if k not in ("latency_ms", "latency_delta")]
+            self.note(self.ev["t"] if self.ev else 0.0, "setting", "setting: " + ", ".join(parts))
         return save
 
-    # ------------------------------------------------------------------ per blok
+    # ------------------------------------------------------------------ per block
     def step(self, block, now):
-        """Verwerk één audioblok. Geeft (ev, kleuren per lamp) terug, of None bij een (opgevangen) fout."""
+        """Process one audio block. Returns (ev, colour per lamp), or None after a (caught) error."""
         dt = max(0.0, min(0.2, now - self._now))
         self._now = now
         try:
             ev = self.an.process(block)
-        except Exception:                       # nooit crashen midden in een set
+        except Exception:                       # never crash in the middle of a set
             self.errors += 1
             if self.errors < 20:
-                log("analyse-fout: " + traceback.format_exc().replace("\n", " | "))
+                log("analysis error: " + traceback.format_exc().replace("\n", " | "))
             return None
         self.rbx_on = bool(self.rbx and self.rbx.apply(ev, now, self.an.lead))
         try:
@@ -115,62 +154,64 @@ class Engine:
         except Exception:
             self.errors += 1
             if self.errors < 20:
-                log("show-fout: " + traceback.format_exc().replace("\n", " | "))
+                log("show error: " + traceback.format_exc().replace("\n", " | "))
             return None
         self.ev = ev
         self.out = self._output(colours, dt)
+        if self.limiter is not None:
+            self.out = self.limiter.apply(self.out, now)
         self._track(ev)
         return ev, self.out
 
     def _output(self, colours, dt):
-        """Laatste laag: pauze ('gewoon licht', zacht in- en uitgefaded) en maximale helderheid."""
+        """Last layer: pause ('normal light', faded in and out softly) and maximum brightness."""
         k = 1.0 - math.exp(-dt / 0.6) if dt > 0 else 0.0
-        self._pauze_mix += ((1.0 if self.pauze else 0.0) - self._pauze_mix) * k
-        g = self.max_helderheid
-        m = self._pauze_mix
+        self._pause_mix += ((1.0 if self.pause else 0.0) - self._pause_mix) * k
+        g = self.max_brightness
+        m = self._pause_mix
         if m < 0.002 and g >= 0.999:
             return colours
         out = []
         for h, s, v in colours:
             v = v * g
             if m >= 0.002:
-                ph, ps, pv = PAUZE_KLEUR
+                ph, ps, pv = PAUSE_COLOUR
                 h, s, v = lerp_hue(h, ph, m), s + (ps - s) * m, v + (pv - v) * m
             out.append((h, s, v))
         return out
 
-    # ------------------------------------------------------------------ logboek / gebeurtenissen
+    # ------------------------------------------------------------------ log / events
     def note(self, t, kind, text, to_log=True):
         self.events.append({"t": round(t, 2), "kind": kind, "text": text})
         if to_log and self.log_events:
             log(f"{t:7.1f}s  {text}")
 
     def _track(self, ev):
-        """Wat hoorde het programma en wat deed het licht? (logboek, dashboard en rapport)"""
+        """What did the program hear and what did the light do? (log, dashboard and report)"""
         t = ev["t"]
         sh = self.show
         mode = sh.mode
         if ev["drop"]:
-            kind = DROP_NAAM.get(ev.get("drop_kind"), ev.get("drop_kind") or "")
-            self.note(t, "drop", f"DROP ({kind}), {ev['bpm']:.1f} BPM, bas was {ev.get('lowbass_len', 0):.1f} s weg, "
-                                 f"patroon {sh.drop_fx}")
+            kind = DROP_KIND_NAMES.get(ev.get("drop_kind"), ev.get("drop_kind") or "")
+            self.note(t, "drop", f"DROP ({kind}), {ev['bpm']:.1f} BPM, bass was gone for "
+                                 f"{ev.get('lowbass_len', 0):.1f} s, pattern {sh.drop_fx}")
         if mode != self._prev_mode:
             if self._prev_mode is not None:
                 if self.log_events:
-                    log(f"{t:7.1f}s  {self._prev_mode} -> {mode}  (score {ev['score']:.2f}, energie {ev['energy']:.2f})")
-                self.note(t, "mode", MODE_NAAM.get(mode, mode), to_log=False)
+                    log(f"{t:7.1f}s  {self._prev_mode} -> {mode}  (score {ev['score']:.2f}, energy {ev['energy']:.2f})")
+                self.note(t, "mode", MODE_NAMES.get(mode, mode), to_log=False)
             self._prev_mode = mode
         if ev.get("drop_cancel"):
-            self.note(t, "drop_cancel", "drop ingetrokken (losse bas-klap)")
+            self.note(t, "drop_cancel", "drop cancelled (single bass hit)")
         if ev.get("kick_return"):
-            self.note(t, "kick_return", "kick terug")
+            self.note(t, "kick_return", "kick back")
         fxl = sh.fx_label.split(" ->")[0]
-        if fxl != self._prev_fx and (fxl.startswith("effect") or fxl in ("LOW-PASS", "stilte voor drop")):
+        if fxl != self._prev_fx and (fxl.startswith("effect") or fxl in ("LOW-PASS", "silence before drop")):
             self.note(t, "fx", fxl)
         self._prev_fx = fxl
         if t - self._last_bpm_log > 30 and ev["bpm"]:
             self._last_bpm_log = t
-            self.note(t, "tempo", f"{ev['bpm']:.1f} BPM, toonsoort {ev['key_name']}, niveau {NIVEAU_NAAM[sh.niveau]}")
+            self.note(t, "tempo", f"{ev['bpm']:.1f} BPM, key {ev['key_name']}, level {LEVEL_NAMES[sh.intensity]}")
 
     # ------------------------------------------------------------------ dashboard
     def snapshot(self, bulbs=None, extra=None):
@@ -186,8 +227,8 @@ class Engine:
             "t": round(float(ev.get("t", 0.0)), 2),
             "bpm": round(float(ev.get("bpm", 0.0)), 1),
             "key": ev.get("key_name", "--"),
-            "mode": sh.mode, "mode_naam": MODE_NAAM.get(sh.mode, sh.mode), "fx": sh.fx_label,
-            "niveau": NIVEAU_NAAM[sh.niveau], "energy": round(float(ev.get("energy", 0.0)), 2),
+            "mode": sh.mode, "mode_name": MODE_NAMES.get(sh.mode, sh.mode), "fx": sh.fx_label,
+            "level": LEVEL_NAMES[sh.intensity], "energy": round(float(ev.get("energy", 0.0)), 2),
             "beat_in_bar": int(ev.get("beat_in_bar", 0)), "bar_pos": int(ev.get("bar_pos", 0)),
             "phrase": self.phrase, "beat_no": sh.beat_no, "kick": bool(ev.get("beat")),
             "lamps": lamps, "rbx": self.rbx_on, "errors": self.errors,

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="nl">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -73,41 +73,42 @@
       <div class="now"><span class="chip" id="mode">--</span><span class="fx" id="fx"></span></div>
       <div class="now"><span class="time" id="time">0:00</span><span class="fx" id="nowinfo"></span></div>
       <div class="transport">
-        <button class="play" id="play">▶ Afspelen</button>
+        <button class="play" id="play">▶ Play</button>
         <button id="back">−10 s</button><button id="fwd">+10 s</button>
-        <button id="follow" aria-pressed="true">Tijdlijn volgt</button>
+        <button id="follow" aria-pressed="true">Timeline follows</button>
       </div>
       <div class="warn" id="audiowarn" hidden></div>
-      <div class="fx">Klik in de tijdlijn om ergens heen te springen; slepen = schuiven, scrollen = in- en uitzoomen.
-        Spatie = afspelen/pauze.</div>
+      <div class="fx">Click in the timeline to jump there; drag = scroll, mouse wheel = zoom in and out.
+        Space = play/pause, arrow keys = 5 s back/forward.</div>
     </div>
   </div>
 
   <div class="tl">
-    <canvas id="ov" aria-label="Overzicht van de hele set"></canvas>
+    <canvas id="ov" aria-label="Overview of the whole set"></canvas>
     <div class="tools">
-      <button id="zfit">Hele set</button><button id="zout">− uitzoomen</button><button id="zin">+ inzoomen</button>
+      <button id="zfit">Whole set</button><button id="zout">− zoom out</button><button id="zin">+ zoom in</button>
       <span class="fx" id="zinfo"></span>
       <div class="legend" id="legend"></div>
     </div>
-    <canvas id="dt" aria-label="Tijdlijn"></canvas>
+    <canvas id="dt" aria-label="Timeline"></canvas>
   </div>
 
   <div class="grid2">
     <div class="card">
-      <h2>Wat het programma hoorde en deed</h2>
+      <h2>What the program heard and did</h2>
       <div class="filters" id="filters"></div>
-      <div class="scroll"><table><thead><tr><th>Tijd</th><th>Gebeurtenis</th></tr></thead><tbody id="evs"></tbody></table></div>
+      <div class="scroll"><table><thead><tr><th>Time</th><th>Event</th></tr></thead><tbody id="evs"></tbody></table></div>
     </div>
     <div class="card explain">
-      <h2>Zo lees je dit</h2>
-      <p>Dit is een <b>simulatie</b> van wat je lampen live zouden doen bij deze opname, met precies dezelfde analyse en
-        lichtshow als <code>python lsc_dj.py run</code>. Echte wifi-lampen doen ongeveer 10 updates per seconde en
-        faden in kleur-modus zelf een beetje, dus live is het iets zachter.</p>
-      <p><b>Tijdlijn</b>, van boven naar beneden: luidheid met de kicks, het deel van de muziek (kleur = rustig, groove,
-        buildup, drop, stilte), per lamp de kleur en helderheid, en het tempo.</p>
-      <p><b>Rode lijnen</b> zijn drops. Mist het programma een drop die jij wel hoort, of ziet het een drop die er
-        niet is? Noteer de tijd: met die plekken in een opname kan de herkenning verbeterd worden.</p>
+      <h2>How to read this</h2>
+      <p>This is a <b>simulation</b> of what your lamps would do live with this recording, using exactly the same
+        analysis and light show as <code>python lsc_dj.py run</code>. Real wifi bulbs do about 10 updates per second
+        and fade a little by themselves in colour mode, so live it looks slightly softer.</p>
+      <p><b>Timeline</b>, from top to bottom: loudness with the kicks (yellow line = energy), the part of the music
+        (colour = quiet part, groove, buildup, drop, silence), the colour and brightness per lamp, and the tempo.</p>
+      <p><b>Red lines</b> are drops, orange lines are the start of a buildup. Does the program miss a drop you can
+        hear, or see one that is not there? Write down the time: recordings with those moments are what the
+        detection needs to get better.</p>
       <p id="flick"></p>
     </div>
   </div>
@@ -120,12 +121,12 @@
 const D = JSON.parse(document.getElementById("data").textContent);
 const $ = (id) => document.getElementById(id);
 const dec = (b64) => { const s = atob(b64), a = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i); return a; };
-const COL = dec(D.colors), MODE = dec(D.mode), NIV = dec(D.niveau), ENERGY = dec(D.energy), LEVEL = dec(D.level),
+const COL = dec(D.colors), MODE = dec(D.mode), LVL = dec(D.intensity), ENERGY = dec(D.energy), LOUD = dec(D.loudness),
       KICK = dec(D.kick), BPM = new Uint16Array(dec(D.bpm).buffer);
 const R = D.meta.rate, L = D.meta.lamps, N = MODE.length, DUR = Math.max(D.meta.duration, N / R);
-const MODE_NL = ["rustig", "groove", "buildup", "drop", "stilte", "kalibreren"];
+const MODE_LABELS = ["quiet part", "groove", "buildup", "drop", "silence", "calibrating"];
 const MODE_COL = ["#3b5bdb", "#2f9e44", "#f59f00", "#e03131", "#495057", "#dee2e6"];
-const NIV_NL = ["LAAG", "MIDDEN", "HOOG"];
+const LEVEL_LABELS = ["LOW", "MID", "HIGH"];
 
 function mmss(t) { t = Math.max(0, Math.floor(t)); const h = Math.floor(t / 3600), m = Math.floor(t % 3600 / 60), s = t % 60;
   return h ? `${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}` : `${m}:${String(s).padStart(2, "0")}`; }
@@ -133,30 +134,30 @@ function lowerBound(arr, t) { let lo = 0, hi = arr.length - 1, r = -1;
   while (lo <= hi) { const m = (lo + hi) >> 1; if (arr[m][0] <= t) { r = m; lo = m + 1; } else hi = m - 1; } return r; }
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
-// ---------------- kop en samenvatting ----------------
+// ---------------- header and summary ----------------
 const S = D.summary;
-$("title").textContent = `Lichtshow: ${D.meta.file}`;
-$("sub").textContent = `${mmss(DUR)} · ${L} lampen · stijl ${D.meta.stijl} · kleuren ${D.meta.thema} · ` +
-  `doorgerekend in ${Math.round(D.meta.elapsed)} s (${D.meta.speed}x sneller dan live) · ${D.meta.made}`;
+$("title").textContent = `Light show: ${D.meta.file}`;
+$("sub").textContent = `${mmss(DUR)} · ${L} lamps · style ${D.meta.style} · colours ${D.meta.theme} · ` +
+  `processed in ${Math.round(D.meta.elapsed)} s (${D.meta.speed}x faster than live) · ${D.meta.made}`;
 const tempo = S.tempo ? `${S.tempo.median.toFixed(1)}` : "–";
 const tempoSub = S.tempo && S.tempo.max - S.tempo.min >= 0.5 ? `${S.tempo.min.toFixed(1)} – ${S.tempo.max.toFixed(1)} BPM` : "BPM";
-const share = Object.entries(S.tijd_per_deel).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${Math.round(v)}%`).join(", ");
+const share = Object.entries(S.time_per_part).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${Math.round(v)}%`).join(", ");
 const cards = [
-  ["Duur", mmss(DUR), ""], ["Tempo", tempo, tempoSub], ["Toonsoort", S.toonsoorten[0] || "–", S.toonsoorten.slice(1).join(", ")],
-  ["Drops", S.drops, S.drops_ingetrokken ? `${S.drops_ingetrokken}x ingetrokken` : ""], ["Buildups", S.buildups, ""],
-  ["Breakdowns", S.breakdowns, ""], ["Knipperen", S.knipperen, "sprongen tussen de beats"], ["Verdeling", "", share],
+  ["Duration", mmss(DUR), ""], ["Tempo", tempo, tempoSub], ["Key", S.keys[0] || "–", S.keys.slice(1).join(", ")],
+  ["Drops", S.drops, S.drops_cancelled ? `${S.drops_cancelled}x cancelled` : ""], ["Buildups", S.buildups, ""],
+  ["Breakdowns", S.breakdowns, ""], ["Flicker", S.flicker, "jumps between the beats"], ["Split", "", share],
 ];
 $("cards").innerHTML = cards.map(([l, v, s]) => `<div class="card"><div class="l">${esc(l)}</div>` +
   (v !== "" ? `<div class="v">${esc(v)}</div>` : "") + `<div class="s">${esc(s)}</div></div>`).join("");
-$("legend").innerHTML = MODE_NL.slice(0, 5).map((m, i) => `<span><i style="background:${MODE_COL[i]}"></i>${m}</span>`).join("") +
+$("legend").innerHTML = MODE_LABELS.slice(0, 5).map((m, i) => `<span><i style="background:${MODE_COL[i]}"></i>${m}</span>`).join("") +
   `<span><i style="background:#e03131;width:3px"></i>drop</span>`;
 const fl = Object.entries(D.jumps || {}).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${esc(k)} (${v}x)`).join(", ");
-$("flick").innerHTML = S.knipperen ? `<b>Knipperen:</b> ${S.knipperen}x sprong een lamp tussen de beats fel aan: ${fl}.` :
-  `<b>Knipperen:</b> geen sprongen tussen de beats.` +
-  (S.offbeat_accenten ? ` (${S.offbeat_accenten} bedoelde accenten op de offbeat.)` : "");
+$("flick").innerHTML = S.flicker ? `<b>Flicker:</b> ${S.flicker}x a lamp jumped up between the beats: ${fl}.` :
+  `<b>Flicker:</b> no jumps between the beats.` +
+  (S.offbeat_accents ? ` (${S.offbeat_accents} intended accents on the offbeat.)` : "");
 $("foot").textContent = `LSC DJ Sync ${D.meta.version}`;
 
-// ---------------- lampen ----------------
+// ---------------- lamps ----------------
 const stage = $("stage");
 for (let i = 0; i < L; i++) { const b = document.createElement("div"); b.className = "bulb"; stage.appendChild(b); }
 function lampAt(idx, i) { const o = (idx * L + i) * 3; return [COL[o], COL[o + 1], COL[o + 2]]; }
@@ -171,7 +172,7 @@ function paintLamps(idx) {
   }
 }
 
-// ---------------- afspelen ----------------
+// ---------------- playback ----------------
 const audio = $("audio");
 let hasAudio = false, playing = false, virtT = 0, virtStart = 0, follow = true;
 audio.src = D.meta.audio;
@@ -179,8 +180,8 @@ audio.addEventListener("canplay", () => { hasAudio = true; $("audiowarn").hidden
 audio.addEventListener("error", () => {
   hasAudio = false;
   $("audiowarn").hidden = false;
-  $("audiowarn").textContent = `Audio niet gevonden (${decodeURIComponent(D.meta.audio)} naast dit rapport). ` +
-    "De voorvertoning werkt wel, alleen zonder geluid.";
+  $("audiowarn").textContent = `Audio not found (${decodeURIComponent(D.meta.audio)} next to this report). ` +
+    "The preview still works, just without sound.";
 });
 function curT() { if (hasAudio) return audio.currentTime; return playing ? virtT + (performance.now() - virtStart) / 1000 : virtT; }
 function seek(t) { t = Math.max(0, Math.min(DUR, t)); if (hasAudio) audio.currentTime = t; virtT = t; virtStart = performance.now(); ensureVisible(t, true); }
@@ -188,7 +189,7 @@ function setPlaying(p) {
   if (p === playing) return;
   if (p) { if (hasAudio) audio.play().catch(() => { hasAudio = false; virtStart = performance.now(); }); else { virtStart = performance.now(); } }
   else { if (hasAudio) audio.pause(); else virtT = curT(); }
-  playing = p; $("play").textContent = p ? "❚❚ Pauze" : "▶ Afspelen";
+  playing = p; $("play").textContent = p ? "❚❚ Pause" : "▶ Play";
 }
 audio.addEventListener("ended", () => setPlaying(false));
 $("play").onclick = () => setPlaying(!playing);
@@ -202,7 +203,7 @@ document.addEventListener("keydown", (e) => {
   else if (e.code === "ArrowRight") seek(curT() + 5);
 });
 
-// ---------------- tijdlijn ----------------
+// ---------------- timeline ----------------
 const ov = $("ov"), dt = $("dt");
 const LANES = { ruler: 18, level: 54, mode: 14, lamp: 16, bpm: 30, gap: 6 };
 const DT_H = LANES.ruler + LANES.level + LANES.gap + LANES.mode + LANES.gap + L * (LANES.lamp + 2) + LANES.gap + LANES.bpm + 6;
@@ -229,7 +230,7 @@ function drawLevel(ctx, w, y, h, t0, span, withKicks) {
   ctx.fillStyle = "#2a3346";
   for (let x = 0; x < w; x++) {
     const [a, b] = range(t0 + span * x / w, t0 + span * (x + 1) / w);
-    let m = 0, k = 0; for (let i = a; i < b; i++) { if (LEVEL[i] > m) m = LEVEL[i]; k |= KICK[i]; }
+    let m = 0, k = 0; for (let i = a; i < b; i++) { if (LOUD[i] > m) m = LOUD[i]; k |= KICK[i]; }
     const hh = (m / 255) * h; ctx.fillStyle = "#3a4766"; ctx.fillRect(x, y + h - hh, 1.05, hh);
     if (withKicks && k && span / w < 0.06) { ctx.fillStyle = "#c9d3ff"; ctx.fillRect(x, y + h - 4, 1.05, 4); }
   }
@@ -287,7 +288,7 @@ function renderDetail(w) {
   ctx.clearRect(0, 0, w, DT_H);
   const { t0, span } = view;
   let y = 0;
-  // liniaal
+  // ruler
   ctx.fillStyle = "#8b94a8"; ctx.font = "11px system-ui"; ctx.textBaseline = "top";
   const st = niceStep(span, w);
   for (let t = Math.ceil(t0 / st) * st; t <= t0 + span; t += st) {
@@ -298,7 +299,7 @@ function renderDetail(w) {
   drawModeBand(ctx, 0, w, y, LANES.mode, t0, span); y += LANES.mode + LANES.gap;
   drawLamps(ctx, w, y, t0, span); y += L * (LANES.lamp + 2) + LANES.gap;
   drawBpm(ctx, w, y, LANES.bpm, t0, span);
-  // markeringen
+  // markers
   ctx.font = "bold 11px system-ui";
   for (const t of buStarts) { if (t < t0 || t > t0 + span) continue; const x = (t - t0) / span * w;
     ctx.fillStyle = "rgba(245,159,0,.9)"; ctx.fillRect(x, LANES.ruler, 1.5, DT_H - LANES.ruler); }
@@ -355,39 +356,38 @@ dt.addEventListener("wheel", (e) => {
   view.span *= z; view.t0 = tc - f * view.span; clampView();
 }, { passive: false });
 
-// ---------------- gebeurtenissen ----------------
-const KINDS = { drop: "Drops", buildup: "Buildups", breakdown: "Breakdowns", fx: "Effecten", tempo: "Tempo", alles: "Alles" };
-let filt = "belangrijk";
+// ---------------- events ----------------
+let filt = "important";
 function rows() {
   const out = [];
   for (const e of D.events) {
     let kind = e.kind, text = e.text;
     if (kind === "mode") {
-      if (text === "buildup") kind = "buildup", text = "Buildup begint";
+      if (text === "buildup") kind = "buildup", text = "Buildup starts";
       else if (text === "drop") continue;
-      else if (text === "rustig stuk") kind = "breakdown", text = "Rustig stuk / breakdown";
-      else if (text === "groove") kind = "groove", text = "Groove (kick loopt)";
-      else if (text === "stilte") kind = "stilte", text = "Stilte";
-    } else if (kind === "kick_return") kind = "groove", text = "Kick terug";
-    else if (kind === "drop_cancel") kind = "drop", text = "Drop ingetrokken (losse bas-klap)";
+      else if (text === "quiet part") kind = "breakdown", text = "Quiet part / breakdown";
+      else if (text === "groove") kind = "groove", text = "Groove (kick running)";
+      else if (text === "silence") kind = "silence", text = "Silence";
+    } else if (kind === "kick_return") kind = "groove", text = "Kick back";
+    else if (kind === "drop_cancel") kind = "drop", text = "Drop cancelled (single bass hit)";
     out.push({ t: e.t, kind, text });
   }
   return out;
 }
 const ROWS = rows();
 function renderEvents() {
-  const opts = [["belangrijk", "Belangrijk"], ["drop", "Drops"], ["buildup", "Buildups"], ["breakdown", "Breakdowns"], ["alles", "Alles"]];
+  const opts = [["important", "Important"], ["drop", "Drops"], ["buildup", "Buildups"], ["breakdown", "Breakdowns"], ["all", "All"]];
   $("filters").innerHTML = opts.map(([k, l]) => `<button data-f="${k}" aria-pressed="${k === filt}">${l}</button>`).join("");
   $("filters").querySelectorAll("button").forEach((b) => b.onclick = () => { filt = b.dataset.f; renderEvents(); });
-  const keep = (r) => filt === "alles" ? true : filt === "belangrijk" ? ["drop", "buildup", "breakdown"].includes(r.kind) : r.kind === filt;
+  const keep = (r) => filt === "all" ? true : filt === "important" ? ["drop", "buildup", "breakdown"].includes(r.kind) : r.kind === filt;
   const sel = ROWS.filter(keep);
   $("evs").innerHTML = sel.length ? sel.map((r, i) => `<tr class="ev" data-t="${r.t}"><td class="t">${mmss(r.t)}</td>` +
-    `<td class="k-${r.kind}">${esc(r.text)}</td></tr>`).join("") : `<tr><td colspan="2" class="fx">Niets gevonden.</td></tr>`;
+    `<td class="k-${r.kind}">${esc(r.text)}</td></tr>`).join("") : `<tr><td colspan="2" class="fx">Nothing found.</td></tr>`;
   $("evs").querySelectorAll("tr.ev").forEach((tr) => tr.onclick = () => { const t = Number(tr.dataset.t); seek(Math.max(0, t - 2)); });
 }
 renderEvents();
 
-// ---------------- lus ----------------
+// ---------------- loop ----------------
 let lastIdx = -1;
 function tick() {
   let t = curT();
@@ -395,12 +395,12 @@ function tick() {
   const idx = Math.max(0, Math.min(N - 1, Math.floor(t * R)));
   if (idx !== lastIdx) {
     lastIdx = idx; paintLamps(idx);
-    const m = MODE[idx]; $("mode").textContent = MODE_NL[m]; $("mode").style.background = MODE_COL[m];
+    const m = MODE[idx]; $("mode").textContent = MODE_LABELS[m]; $("mode").style.background = MODE_COL[m];
     $("mode").style.color = m === 5 ? "#111" : "#fff";
     const f = lowerBound(D.fx, t); $("fx").textContent = f >= 0 ? D.fx[f][1] : "";
     const k = lowerBound(D.keys, t); const bpm = BPM[idx] / 10;
     $("nowinfo").textContent = [bpm ? `${bpm.toFixed(1)} BPM` : "", k >= 0 && D.keys[k][1] !== "--" ? D.keys[k][1] : "",
-      NIV_NL[NIV[idx]] || ""].filter(Boolean).join(" · ");
+      LEVEL_LABELS[LVL[idx]] || ""].filter(Boolean).join(" · ");
   }
   $("time").textContent = `${mmss(t)} / ${mmss(DUR)}`;
   if (playing && follow && (t > view.t0 + view.span * 0.85 || t < view.t0)) { view.t0 = t - view.span * 0.15; clampView(); }

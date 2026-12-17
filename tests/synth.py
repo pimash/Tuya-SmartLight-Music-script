@@ -1,20 +1,20 @@
-"""Nagemaakte DJ-muziek met bekende beats, secties en drops (alleen numpy).
+"""Synthetic DJ music with known beats, sections and drops (numpy only).
 
-De tests gebruiken dit: zo is precies bekend waar de beats, de buildup en de drop zitten.
-Elementen per sectie: kick, bass, hat, clap, pad, riser, roll (snare-roll), kickroll, gap (laatste beat stil),
-loud (alles harder). Effecten per sectie: lowpass (mixer-filter dicht), nolow (bas eruit gedraaid met de EQ).
+The tests use this, so it is known exactly where the beats, the buildup and the drop are.
+Elements per section: kick, bass, hat, clap, pad, riser, roll (snare roll), kickroll, gap (last beat silent),
+loud (everything louder). Effects per section: lowpass (mixer filter closed), nolow (bass turned out with the EQ).
 """
 import numpy as np
 
 SR = 44100
-# A-mineur: Am - F - C - G (grondtonen in Hz voor de bas, akkoorden voor de pads)
+# A minor: Am - F - C - G (root notes in Hz for the bass, chords for the pads)
 CHORDS_AM = [
     (55.00, [220.00, 261.63, 329.63]),   # Am
     (43.65, [174.61, 220.00, 261.63]),   # F
     (65.41, [261.63, 329.63, 392.00]),   # C
     (49.00, [196.00, 246.94, 293.66]),   # G
 ]
-# C-majeur: C - G - Am - F
+# C major: C - G - Am - F
 CHORDS_C = [
     (65.41, [261.63, 329.63, 392.00]),
     (49.00, [196.00, 246.94, 293.66]),
@@ -48,7 +48,7 @@ def _bandpass(x, sr, lo, hi):
 
 
 def _soft_filter(x, sr, cutoff, kind):
-    """Zacht filter (2e orde-achtig verloop) via FFT; kind = 'low' of 'high'."""
+    """Soft filter (roughly 2nd-order slope) via FFT; kind = 'low' or 'high'."""
     X = np.fft.rfft(x)
     f = np.fft.rfftfreq(len(x), 1.0 / sr)
     r = (f / cutoff) ** 2
@@ -68,7 +68,7 @@ def clap(sr=SR, dur=0.2, seed=3):
     x = x / (np.abs(x).max() + 1e-9)
     t = _t(n, sr)
     env = np.exp(-t / 0.06)
-    for k in (0.0, 0.011, 0.022):          # klap = paar korte tikken vlak na elkaar
+    for k in (0.0, 0.011, 0.022):          # clap = a few short ticks right after each other
         env = env + 0.6 * np.exp(-np.maximum(t - k, 0) / 0.004) * (t >= k)
     return x * env / env.max()
 
@@ -92,7 +92,7 @@ def pad(freqs, dur, sr=SR):
 
 
 def riser(dur, sr=SR, seed=4):
-    """Ruis die steeds hoger en harder wordt, via een tijdvariabel filter."""
+    """Noise that keeps getting higher and louder, via a time-varying filter."""
     n = int(dur * sr)
     hop, win = 512, 1024
     noise = _noise(n + win, seed)
@@ -119,10 +119,10 @@ def _add(buf, x, at, gain=1.0, sr=SR):
 
 
 def build_track(sections, bpm=128.0, sr=SR, chords=CHORDS_AM, start_pad=0.0, tail=2.0):
-    """Bouw een track uit secties (naam, maten, set van elementen). Geeft (audio, info) terug.
+    """Build a track from sections (name, bars, set of elements). Returns (audio, info).
 
-    info: bpm, beats (tijden van de kicks op de beat), downbeats, secties (naam, start, eind),
-    drops (starttijden van secties die met 'drop' beginnen) en buildups (start, eind).
+    info: bpm, beats (times of the kicks on the beat), downbeats, sections (name, start, end),
+    drops (start times of sections whose name starts with 'drop') and buildups (start, end).
     """
     beat = 60.0 / bpm
     total_beats = sum(4 * s[1] for s in sections)
@@ -139,7 +139,7 @@ def build_track(sections, bpm=128.0, sr=SR, chords=CHORDS_AM, start_pad=0.0, tai
             info["drops"].append(t0)
         if "riser" in el or "roll" in el or "kickroll" in el:
             info["buildups"].append((t0, t1))
-        sb = np.zeros(int((t1 - t0 + 1.0) * sr))        # sectie apart opbouwen (voor filters)
+        sb = np.zeros(int((t1 - t0 + 1.0) * sr))        # build the section separately (for the filters)
         loud = 1.25 if "loud" in el else 1.0
         for b in range(4 * bars):
             t = b * beat
@@ -190,7 +190,7 @@ FULL = {"kick", "bass", "hat", "clap", "pad"}
 
 
 def standard_track(bpm=128.0, chords=CHORDS_AM):
-    """intro - groove - breakdown - buildup (met stilte op de laatste beat) - drop - outro."""
+    """intro - groove - breakdown - buildup (with silence on the last beat) - drop - outro."""
     secs = [
         ("intro", 8, {"kick", "hat"}),
         ("groove", 16, FULL),
@@ -208,13 +208,13 @@ def groove_track(bpm=128.0, bars=48):
 
 
 def dj_tricks_track(bpm=126.0):
-    """Groove met DJ-trucs: bas eruit met de EQ, filter dicht, kick-roll buildup en een drop."""
+    """Groove with DJ tricks: bass out with the EQ, filter closed, kick-roll buildup and a drop."""
     secs = [
         ("intro", 8, {"kick", "hat", "clap"}),
         ("groove", 8, FULL),
-        ("eq_bas_eruit", 4, FULL | {"nolow"}),
+        ("eq_bass_out", 4, FULL | {"nolow"}),
         ("groove2", 8, FULL),
-        ("filter_dicht", 8, FULL | {"lowpass"}),
+        ("filter_closed", 8, FULL | {"lowpass"}),
         ("groove3", 8, FULL),
         ("kickroll", 8, {"kickroll", "roll", "riser", "pad"}),
         ("drop", 16, FULL | {"loud"}),
@@ -223,7 +223,7 @@ def dj_tricks_track(bpm=126.0):
 
 
 def mix_two(a, b, sr=SR, fade=8.0):
-    """Twee tracks achter elkaar met een overgang (crossfade) van 'fade' seconden."""
+    """Two tracks after each other with a transition (crossfade) of 'fade' seconds."""
     n = int(fade * sr)
     out = np.zeros(len(a) + len(b) - n, np.float32)
     out[:len(a)] += a

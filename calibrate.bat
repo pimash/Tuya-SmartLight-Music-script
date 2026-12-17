@@ -1,6 +1,6 @@
 @echo off
-rem LSC DJ Sync - timing afstellen (flits op de beat; [ ] om af te stellen, q = opslaan)
+rem LSC DJ Sync - tune the timing (white flash on the beat; [ ] to adjust, m = control mode, q = save)
 cd /d "%~dp0"
-python lsc_dj.py run --kalibreer
+python lsc_dj.py run --calibrate
 echo.
 pause

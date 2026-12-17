@@ -1,8 +1,8 @@
-"""Optioneel: rekordbox-koppeling via rkbx_link (OSC over UDP).
+"""Optional: rekordbox link via rkbx_link (OSC over UDP).
 
-rkbx_link leest beatgrid/frasen uit rekordbox en stuurt ze als OSC. Hier gebruiken we dat om
-beat, maat en frase exact vast te zetten. Zonder OSC-data valt alles terug op de audio-analyse.
-LET OP: ongetest met echte rekordbox/rkbx_link, alleen met een nagemaakte zender.
+rkbx_link reads the beat grid and phrases from rekordbox and sends them as OSC. We use that to pin
+beat, bar and phrase exactly. Without OSC data everything falls back to the audio analysis.
+NOTE: not tested with a real rekordbox/rkbx_link, only with a simulated sender.
 """
 import socket
 import struct
@@ -21,7 +21,7 @@ def _osc_str(b, i):
 
 
 def parse_osc(b):
-    """OSC-pakket (of bundle) -> lijst van (adres, [argumenten])."""
+    """OSC packet (or bundle) -> list of (address, [arguments])."""
     out = []
     if b.startswith(b"#bundle"):
         i = 16
@@ -54,12 +54,12 @@ def parse_osc(b):
         elif c == "N":
             args.append(None)
         else:
-            break                       # onbekend type: de rest van dit bericht overslaan
+            break                       # unknown type: skip the rest of this message
     return [(addr, args)]
 
 
 class OscIn(threading.Thread):
-    """Luistert op een UDP-poort en bewaart binnenkomende berichten met aankomsttijd."""
+    """Listens on a UDP port and keeps incoming messages with their arrival time."""
 
     def __init__(self, port):
         super().__init__(daemon=True)
@@ -89,7 +89,7 @@ class OscIn(threading.Thread):
 
 
 class RbxSync:
-    """Zet de beat/maat/frase uit rekordbox (via OSC) over de uitkomst van de audio-analyse heen."""
+    """Puts the beat/bar/phrase from rekordbox (via OSC) on top of the result of the audio analysis."""
 
     def __init__(self, osc, deck="master", phrase=8):
         self.osc = osc
@@ -98,11 +98,11 @@ class RbxSync:
         self.bpm = None
         self.prev_sub1 = None
         self.prev_sub4 = None
-        self.last_wrap = None            # tijdstip van de laatste beat
+        self.last_wrap = None            # time of the last beat
         self.period = None
-        self.bib = 0                     # beat in maat van de laatste beat (0-3)
-        self.bar = 0                     # maat in frase van de laatste beat
-        self.fired = True                # is de tick voor de volgende beat al verstuurd?
+        self.bib = 0                     # beat in bar of the last beat (0-3)
+        self.bar = 0                     # bar in phrase of the last beat
+        self.fired = True                # has the tick for the next beat been sent yet?
         self.phrase_name = None
         self.pending_phrase = False
         self.last_phrase_t = -99.0
@@ -121,7 +121,7 @@ class RbxSync:
         self.fired = False
 
     def _bar(self):
-        # begin van een maat: de beat die net begon is de 1
+        # start of a bar: the beat that just started is the 1
         if self.bib != 0:
             self.bib = 0
             self.bar = (self.bar + 1) % self.phrase
@@ -154,17 +154,16 @@ class RbxSync:
         elif p[:2] == ["phrase", "current"] and isinstance(v, str):
             if self.phrase_name is not None and v != self.phrase_name:
                 self.pending_phrase = True
-                self.bar = 0                  # nieuwe frase begint nu
+                self.bar = 0                  # a new phrase starts now
             self.phrase_name = v
 
     _bar_pending = False
 
     def apply(self, ev, now, lead):
-        """Pas ev aan als er verse rekordbox-data is. Geeft True terug als rekordbox de maat bepaalt."""
+        """Adjust ev when there is fresh rekordbox data. Returns True when rekordbox sets the beat."""
         q = self.osc.q
         while q:
             t, addr, args = q.popleft()
-            before = self.last_wrap
             self._handle(t, addr, args)
             if self._bar_pending:
                 self._bar_pending = False
@@ -175,7 +174,7 @@ class RbxSync:
         meas = float(np.median(self.intervals)) if len(self.intervals) >= 3 else None
         per = 60.0 / self.bpm if self.bpm else meas
         if per is not None and meas is not None and abs(per - meas) / meas > 0.08:
-            per = meas                       # BPM-waarde lijkt niet bij de beats te passen (half/dubbel)
+            per = meas                       # the BPM value does not seem to match the beats (half/double)
         if per is None:
             self.active = False
             return False
@@ -192,7 +191,7 @@ class RbxSync:
         ev["tick"] = tick
         ev["beat_period"] = per
         ev["bpm"] = 60.0 / per
-        # na de (vroege) tick hoort de komende beat al bij de nieuwe stand; daarvoor nog de vorige
+        # after the (early) tick the coming beat already belongs to the new count; before it, the old one
         ev["beat_in_bar"] = nb if self.fired else self.bib
         ev["bar_pos"] = nbar if self.fired else self.bar
         ev["downbeat"] = bool(tick and nb == 0)
@@ -200,7 +199,7 @@ class RbxSync:
         if self.pending_phrase and tick:
             self.pending_phrase = False
         if ps and now - self.last_phrase_t < 3.0:
-            ps = False                       # dezelfde frasegrens niet twee keer melden
+            ps = False                       # do not report the same phrase boundary twice
         if ps:
             self.last_phrase_t = now
         ev["phrase_start"] = ps

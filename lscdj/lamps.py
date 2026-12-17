@@ -1,4 +1,4 @@
-"""Lamp-aansturing: Tuya lokaal protocol via tinytuya (LSC Smart Connect is Tuya)."""
+"""Lamp control: the local Tuya protocol via tinytuya (LSC Smart Connect is Tuya)."""
 import colorsys
 import select
 import threading
@@ -22,12 +22,12 @@ def hsv_close(a, b):
 
 
 class Bulb(threading.Thread):
-    """Eén thread per lamp; stuurt altijd alleen de nieuwste kleur (oude frames vallen weg).
+    """One thread per lamp; always sends only the newest colour (old frames are dropped).
 
-    - Commando's gaan 'fire-and-forget': niet wachten op het antwoord van de lamp.
-    - Beat-momenten ('urgent') mogen de wachttijd tussen twee updates grotendeels overslaan,
-      en vlak voor een verwachte beat blijft het kanaal vrij. Zo valt een kleurwissel echt op de beat.
-    - Per lamp kan 'delay_ms' in lampen.json een snellere lamp wat vertragen (gelijk lopen met een tragere).
+    - Commands are 'fire-and-forget': no waiting for the lamp's answer.
+    - Beat moments ('urgent') may skip most of the wait between two updates, and just before an
+      expected beat the channel is kept free. That way a change really lands on the beat.
+    - Per lamp, 'delay_ms' in lamps.json can hold back a faster lamp (to stay in step with a slower one).
     """
 
     def __init__(self, cfg, dp_mode="colour", max_rate=10.0, sim=False, gamma=1.0):
@@ -52,7 +52,7 @@ class Bulb(threading.Thread):
         self.fails = 0
         self.last_send = 0.0
         self.reconnects = 0
-        self.rtt_ms = None          # reactietijd van de lamp bij het verbinden (statusvraag heen en terug)
+        self.rtt_ms = None          # response time of the lamp when connecting (status request round trip)
         self.n_sent = 0
         self._rate = deque(maxlen=64)
 
@@ -66,11 +66,11 @@ class Bulb(threading.Thread):
         self.event.set()
 
     def set_mode(self, dp_mode):
-        """Andere aanstuurmodus (colour/control/music); wordt bij het volgende commando meegestuurd."""
+        """Different control mode (colour/control/music); sent along with the next command."""
         self.dp_mode, self.mode_set, self.sent = dp_mode, False, None
 
     def send_rate(self):
-        """Verzonden commando's per seconde (laatste paar seconden)."""
+        """Commands sent per second (last few seconds)."""
         now = time.monotonic()
         r = [t for t in self._rate if now - t < 3.0]
         return len(r) / 3.0
@@ -81,7 +81,7 @@ class Bulb(threading.Thread):
                 "sim": self.sim}
 
     def measure_rtt(self, n=8):
-        """Mediane reactietijd (heen en terug, ms) van een statusvraag; None als niet verbonden."""
+        """Median response time (round trip, ms) of a status request; None if not connected."""
         if self.dev is None:
             return None
         ms = []
@@ -104,7 +104,7 @@ class Bulb(threading.Thread):
         t0 = time.perf_counter()
         st = d.status()
         if not isinstance(st, dict) or "Error" in st:
-            raise RuntimeError(st.get("Error") if isinstance(st, dict) else "geen antwoord")
+            raise RuntimeError(st.get("Error") if isinstance(st, dict) else "no answer")
         self.rtt_ms = round((time.perf_counter() - t0) * 1000.0)
         dps = st.get("dps", {})
         self.scheme = "A" if ("1" in dps and "20" not in dps) else "B"
@@ -118,7 +118,7 @@ class Bulb(threading.Thread):
 
     def payload(self, hsv):
         h, s, v = hsv
-        v = clip(v) ** self.gamma            # gamma: dimmen dat er voor het oog gelijkmatig uitziet
+        v = clip(v) ** self.gamma            # gamma: dimming that looks even to the eye
         H = int(h) % 360
         if self.scheme == "B":
             S = int(clip(s) * 1000)
@@ -135,7 +135,7 @@ class Bulb(threading.Thread):
                 vals = {"24": f"{H:04x}{S:04x}{V:04x}"}
                 if not self.mode_set:
                     vals.update({"20": True, "21": "colour"})
-        else:  # oudere Tuya-lampen (DP 1-10)
+        else:  # older Tuya lamps (DP 1-10)
             vv = max(0.04, clip(v))
             r, g, b = colorsys.hsv_to_rgb(H / 360, clip(s), vv)
             vals = {"5": f"{int(r*255):02x}{int(g*255):02x}{int(b*255):02x}"
@@ -145,7 +145,7 @@ class Bulb(threading.Thread):
         return vals
 
     def _drain(self):
-        """Gooi binnengekomen antwoorden van de lamp weg zodat de buffer niet volloopt."""
+        """Throw away incoming answers from the lamp so the receive buffer does not fill up."""
         sock = getattr(self.dev, "socket", None)
         if sock is None:
             return
@@ -155,7 +155,7 @@ class Bulb(threading.Thread):
                 return
             data = sock.recv(4096)
             if not data:
-                raise ConnectionError("lamp verbrak de verbinding")
+                raise ConnectionError("lamp closed the connection")
 
     def _drop_conn(self):
         self.ok = False
@@ -166,7 +166,7 @@ class Bulb(threading.Thread):
         self.dev = None
 
     def run(self):
-        pend = None                      # (hsv, urgent): nieuwste kleur die nog verstuurd moet worden
+        pend = None                      # (hsv, urgent): newest colour that still has to be sent
         while runtime.running():
             now = time.monotonic()
             with self.lock:
@@ -177,7 +177,7 @@ class Bulb(threading.Thread):
                 tick_at = self.tick_at
             if pend is None:
                 if self.dev is not None and not self.sim and now - self.last_send > 8:
-                    try:                 # verbinding levend houden
+                    try:                 # keep the connection alive
                         self.dev.heartbeat(nowait=True)
                         self.last_send = now
                     except Exception:
@@ -203,7 +203,7 @@ class Bulb(threading.Thread):
                 time.sleep(min(need - gap, 0.02))
                 continue
             if not urgent and 0.0 < tick_at - now < self.min_dt:
-                time.sleep(0.003)        # beat komt eraan: kanaal vrijhouden
+                time.sleep(0.003)        # a beat is coming: keep the channel free
                 continue
             try:
                 self._drain()
