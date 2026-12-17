@@ -771,7 +771,8 @@ class App(Dashboard):
                 missing = [l["name"] for l in lamps if not l["ip"]]
                 job.log(f"{len(lamps)} lamp(s) saved to {LAMPS}.")
                 if missing:
-                    job.log("No IP address found for: " + ", ".join(missing) + ". Are they switched on? "
+                    job.log("No IP address found for: " + ", ".join(missing) + ". Are they switched on? Is your wifi a "
+                            "Private network in Windows (on a public one the firewall blocks the search)? "
                             "You can also type the IP address (your router shows it).")
                 return {"lamps": public_lamps(lamps), "missing_ip": missing}
             return self.jobs.start("tuya", "Getting your lamps", fn)

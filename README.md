@@ -143,7 +143,7 @@ problems below).
 | *Your Tuya project has no devices* | Do step 4 (link Smart Life). Linked already? Then the data center of the project is not the one of your Smart Life account: add the right data center to the project and choose it in the app. |
 | *The project has no permission* | Tab **Service API** → **Go to Authorize** → add **IoT Core** and **Authorization Token Management** (pop-up blockers off). |
 | *The free IoT Core trial has expired* | The trial lasts a month. **Cloud → Cloud Services** (or **Project Management**) → **IoT Core** → **Extend Trial Period**. Approval takes from minutes to a day or two. You only need it when you fetch keys again; the show itself never uses the cloud. |
-| *No IP address found for …* | That lamp is not switched on (wall switch?), or on another network (guest wifi). Type its IP address on the Lamps page; your router shows it. Tip: give the lamps a fixed IP address in your router. |
+| *No IP address found for …* | That lamp is not switched on (wall switch?), or on another network (guest wifi), or Windows blocked the search (see *Your phone can't connect* in [Problems and tips](#problems-and-tips)). Type its IP address on the Lamps page; your router shows it. Tip: give the lamps a fixed IP address in your router. |
 | The QR code doesn't scan | Turn off dark-mode extensions in your browser (like Dark Reader) and reload the page. |
 | Your lamps are in the LSC Smart Connect app | That account can't be linked: do step 2. |
 
@@ -331,7 +331,7 @@ gliding.
 | The app window doesn't open | Open the link that the black window shows in your browser. Without Microsoft Edge or Chrome the app opens in your normal browser. |
 | *LSC DJ Sync seems to be running already* | It is still open (maybe the black window is minimised). The program opens its window again. |
 | No sound / the level stays at zero | rekordbox with ASIO: turn on **PC MASTER OUT** in rekordbox and pick that output on the Settings page. Then run the Check. |
-| Your phone can't connect | Same wifi as the PC? Allow Python on **Private networks** in the Windows firewall. Guest networks often block devices from seeing each other. |
+| Your phone can't connect | Same wifi as the PC? Allow Python on **Private networks** in the Windows firewall, and make sure Windows treats your home wifi as private: Settings > Network & internet > Wi-Fi > *your network* properties > **Private network**. Guest networks often block devices from seeing each other. |
 | A lamp is not reachable | Switched on at the wall? Same network? IP changed? Give the lamps a fixed IP address in your router, and check the Lamps page. |
 | *answers, but … wrong key* | The lamp was removed and added again in Smart Life: click **Get my lamps** again. |
 | The lamps stutter | Wifi bulbs manage about 8 to 12 updates per second. Good 2.4 GHz signal helps; on the command line `--max-rate 7` sends less. |
