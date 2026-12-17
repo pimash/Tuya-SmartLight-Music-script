@@ -6,6 +6,7 @@ __pycache__/
 # Your own lamp keys and settings: never commit these (they contain Tuya local keys / cloud secrets)
 devices.json
 tinytuya.json
+tuya-raw.json
 snapshot.json
 lamps.json
 settings.json
@@ -15,6 +16,7 @@ instellingen.json
 *.tmp
 
 # Logs, recordings and reports
+recordings/
 *.log
 *.wav
 *.mp3

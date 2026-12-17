@@ -115,8 +115,11 @@ class Dashboard:
         self.page = page.encode("utf-8")
 
     # ---- main loop side ----
+    def _handler(self):
+        return _make_handler(self)
+
     def start(self):
-        self.httpd = ThreadingHTTPServer((self.host, self.port), _make_handler(self))
+        self.httpd = ThreadingHTTPServer((self.host, self.port), self._handler())
         self.httpd.daemon_threads = True
         self.port = self.httpd.server_address[1]
         threading.Thread(target=self.httpd.serve_forever, kwargs={"poll_interval": 0.3}, daemon=True).start()

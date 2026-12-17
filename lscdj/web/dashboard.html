@@ -274,8 +274,10 @@ function renderLamps(lamps) {
     const m = Math.max(r, g, b, 1), v = Math.max(0, Math.min(1, l.v));
     const fr = Math.round(r * 255 / m), fg = Math.round(g * 255 / m), fb = Math.round(b * 255 / m);
     const bulb = el.firstChild;
-    bulb.style.background = `radial-gradient(circle at 50% 42%, rgba(255,255,255,${0.55 * v}) 0%, ` +
-      `rgba(${fr},${fg},${fb},${0.15 + 0.85 * v}) 38%, rgba(${fr},${fg},${fb},${0.08 + 0.5 * v}) 72%, #10131a 100%)`;
+    const w = 0.6 * v, a = 0.12 + 0.88 * v;           // a white-hot centre in the lamp's own colour
+    const cr = Math.round(fr + (255 - fr) * w), cg = Math.round(fg + (255 - fg) * w), cb = Math.round(fb + (255 - fb) * w);
+    bulb.style.background = `radial-gradient(circle at 50% 42%, rgba(${cr},${cg},${cb},${a}) 0%, ` +
+      `rgba(${fr},${fg},${fb},${a}) 45%, rgba(${fr},${fg},${fb},${0.06 + 0.5 * v}) 78%, #10131a 100%)`;
     bulb.style.boxShadow = `0 0 ${10 + 46 * v}px ${2 + 12 * v}px rgba(${fr},${fg},${fb},${0.9 * v})`;
     const dot = el.querySelector(".lname i"), txt = el.querySelector(".lname span");
     dot.className = l.ok ? "" : "bad";
@@ -342,7 +344,14 @@ function connect() {
   if (es) es.close();
   es = new EventSource(`/api/stream?k=${encodeURIComponent(token)}`);
   es.onopen = () => setConn("live", "live");
-  es.onmessage = (m) => { lastMsg = Date.now(); try { render(JSON.parse(m.data)); } catch (e) { } };
+  es.onmessage = (m) => {
+    lastMsg = Date.now();
+    try {
+      const s = JSON.parse(m.data);
+      if (s.stopped) { setConn("dead", "show stopped"); lastMsg = 0; return; }
+      render(s);
+    } catch (e) { }
+  };
   es.onerror = async () => {
     setConn("dead", "connection lost…");
     try { const r = await fetch(`/api/state?k=${encodeURIComponent(token)}`); if (r.status === 403) showGate(); }

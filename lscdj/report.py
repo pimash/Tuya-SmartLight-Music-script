@@ -27,9 +27,17 @@ def _b64(a):
     return base64.b64encode(np.ascontiguousarray(a).tobytes()).decode("ascii")
 
 
+class Cancelled(Exception):
+    """The analysis was stopped (the app's Cancel button)."""
+
+
 def analyze_file(path, n_lamps=3, style="mix", theme="auto", max_brightness=1.0, phrase=8, use_key=True,
-                 sens=1.0, rate=20.0, block=512, progress=True):
-    """Process an audio file. Returns a dict with time series, events and metadata."""
+                 sens=1.0, rate=20.0, block=512, progress=True, on_progress=None, stop=None):
+    """Process an audio file. Returns a dict with time series, events and metadata.
+
+    on_progress(seconds done, total seconds or None) is called a few times per second;
+    setting the `stop` event raises Cancelled.
+    """
     af = open_audio_file(path)
     sr = af.sr
     runtime.set_logging(False)            # the analysis does not write to the live show's log
@@ -83,9 +91,14 @@ def analyze_file(path, n_lamps=3, style="mix", theme="auto", max_brightness=1.0,
                 peak_rms = 0.0
                 kicked = False
                 next_t += step
-            if progress and time.perf_counter() - last_print > 0.5:
+            if (progress or on_progress) and time.perf_counter() - last_print > (0.5 if progress else 0.25):
                 last_print = time.perf_counter()
-                _progress(ev["t"], dur_est, last_print - t0)
+                if progress:
+                    _progress(ev["t"], dur_est, last_print - t0)
+                if on_progress:
+                    on_progress(ev["t"], dur_est)
+                if stop is not None and stop.is_set():
+                    raise Cancelled()
     finally:
         runtime.set_logging(True)
     elapsed = time.perf_counter() - t0
@@ -288,6 +301,31 @@ def _html_escape(s):
     return (s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace('"', "&quot;"))
 
 
+def make_report(path, n_lamps=3, style="mix", theme="auto", max_brightness=1.0, phrase=8, use_key=True,
+                sens=1.0, report_path=None, marks_path=None, progress=False, on_progress=None, stop=None):
+    """Analyze a recording and write its HTML report. Returns (res, summ, report path, marks score or None).
+
+    Marks (missed/false drops from an earlier report) are read from marks_path, or from
+    <recording>.marks.json when it exists.
+    """
+    out = report_path or default_report_path(path)
+    mp = marks_path or default_marks_path(path)
+    marks = load_marks(mp) if os.path.exists(mp) else None
+    res = analyze_file(path, n_lamps=n_lamps, style=style, theme=theme, max_brightness=max_brightness,
+                       phrase=phrase, use_key=use_key, sens=sens, progress=progress, on_progress=on_progress,
+                       stop=stop)
+    if res["meta"]["duration"] < 1.0:
+        raise AudioFileError("the file is (almost) empty")
+    summ = summarize(res)
+    sc = None
+    if marks is not None:
+        sc = score_marks(summ["drop_times"], marks)
+        summ["marks_score"] = {"real": sc["real"], "found": len(sc["found"]), "missed": sc["missed"],
+                               "false": sc["false"]}
+    write_report(res, summ, out, marks)
+    return res, summ, out, sc
+
+
 def cmd_analyze(args):
     from .settings import count_lamps, load_settings
     cfg = load_settings()
@@ -295,34 +333,32 @@ def cmd_analyze(args):
     style = args.style or cfg.get("style", "mix")
     theme = args.theme or cfg.get("theme", "auto")
     maxb = cfg.get("max_brightness", 1.0)
-    out = args.report or default_report_path(args.file)
-    marks_path = args.marks or default_marks_path(args.file)
-    marks = load_marks(marks_path) if os.path.exists(marks_path) else None
-    if args.marks and marks is None:
+    if args.marks and load_marks(args.marks) is None:
         sys.exit(f"Cannot read the marks in {args.marks}.")
     print(f"Analyzing {args.file}  ({n_lamps} lamps, style {style}, colours {theme})")
     try:
-        res = analyze_file(args.file, n_lamps=n_lamps, style=style, theme=theme, max_brightness=maxb,
-                           phrase=args.phrase, use_key=not args.no_key, sens=args.sens)
+        res, summ, out, sc = make_report(args.file, n_lamps=n_lamps, style=style, theme=theme,
+                                         max_brightness=maxb, phrase=args.phrase, use_key=not args.no_key,
+                                         sens=args.sens, report_path=args.report, marks_path=args.marks,
+                                         progress=True)
     except AudioFileError as e:
         sys.exit(f"Cannot read {args.file}: {e}")
     except KeyboardInterrupt:
         sys.exit("\nStopped.")
-    if res["meta"]["duration"] < 1.0:
-        sys.exit("The file is (almost) empty.")
-    summ = summarize(res)
     print_summary(res, summ)
-    if marks is not None:
-        sc = score_marks(summ["drop_times"], marks)
-        summ["marks_score"] = {"real": sc["real"], "found": len(sc["found"]), "missed": sc["missed"],
-                               "false": sc["false"]}
+    if sc is not None:
         print_score(sc)
-    write_report(res, summ, out, marks)
     print(f"\nReport: {os.path.abspath(out)}")
     if not args.no_open:
-        try:
-            import pathlib
-            import webbrowser
-            webbrowser.open(pathlib.Path(out).resolve().as_uri())
-        except Exception:
-            pass
+        open_in_browser(out)
+
+
+def open_in_browser(path):
+    """Open a file (the report) in the default browser."""
+    try:
+        import pathlib
+        import webbrowser
+        webbrowser.open(pathlib.Path(path).resolve().as_uri())
+        return True
+    except Exception:
+        return False

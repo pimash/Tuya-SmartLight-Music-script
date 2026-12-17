@@ -1,13 +1,11 @@
-"""Command line: setup, test, audio, run, analyze and check.
+"""Command line: app (the default), setup, test, audio, run, analyze and check.
 
-Start it with  python lsc_dj.py <command>  (or python -m lscdj <command>).
+Start it with  python lsc_dj.py <command>  (or python -m lscdj <command>); without a command the app opens.
 """
 import argparse
 import json
 import os
-import platform
 import queue
-import socket
 import sys
 import threading
 import time
@@ -16,9 +14,9 @@ from . import __version__, runtime
 from .audio import AudioSource, list_audio
 from .engine import MAX_LATENCY_MS, Engine
 from .lamps import DP_MODES, Bulb
+from .live import apply_commands
 from .runtime import LOG_PATH, PreciseTimers, log
-from .settings import (LAMPS, OLD_LAMPS, OLD_SETTINGS, SETTINGS, count_lamps, load_lamps, load_settings,
-                       migrate, save_settings, web_token)
+from .settings import LAMPS, SETTINGS, count_lamps, load_lamps, load_settings, migrate, save_settings, web_token
 from .show import STYLES, THEMES
 from .util import ansi
 
@@ -68,9 +66,10 @@ def _chain(first, gen):
 # setup / test / audio
 # --------------------------------------------------------------------------
 def cmd_setup(args):
-    import tinytuya
+    from .tuya import build_lamps, scan_network
     if not os.path.exists(args.devices):
-        sys.exit(f"{args.devices} not found. Run this first: python -m tinytuya wizard")
+        sys.exit(f"{args.devices} not found. Get your lamps in the app (Lamps page), "
+                 "or run this first: python -m tinytuya wizard")
     with open(args.devices, encoding="utf-8") as f:
         devs = json.load(f)
     known = {}
@@ -78,26 +77,16 @@ def cmd_setup(args):
         with open("snapshot.json", encoding="utf-8") as f:
             for d in json.load(f).get("devices", []):
                 known[d.get("id")] = d
-    print("Scanning the network for Tuya devices (about 20 s)...")
-    try:
-        scan = tinytuya.deviceScan(verbose=False, byID=True)
-    except TypeError:
-        scan = {v.get("gwId"): v for v in tinytuya.deviceScan(False).values()}
-    light_cats = {"dj", "dd", "fwd", "dc", "xdd", "fsd", "tgq", "tgkg", "gyd"}
-    out = []
-    for d in devs:
-        if not args.all and d.get("category") not in light_cats:
-            continue
-        s = scan.get(d["id"]) or known.get(d["id"]) or {}
-        out.append({
-            "name": d.get("name", d["id"]),
-            "id": d["id"],
-            "key": d.get("key", ""),
-            "ip": s.get("ip") or d.get("ip", ""),
-            "version": str(s.get("version") or d.get("version") or "3.3"),
-            "enabled": True,
-            "delay_ms": 0,
-        })
+    found = dict(known)
+    found.update(scan_network(out=print))
+    existing = []
+    if os.path.exists(args.out):
+        try:
+            with open(args.out, encoding="utf-8") as f:
+                existing = json.load(f)
+        except ValueError:
+            existing = []
+    out = build_lamps(devs, found, existing if isinstance(existing, list) else [], include_all=args.all)
     with open(args.out, "w", encoding="utf-8") as f:
         json.dump(out, f, indent=2, ensure_ascii=False)
     print(f"\n{len(out)} lamp(s) saved to {args.out}:")
@@ -111,49 +100,13 @@ def cmd_setup(args):
 
 
 def cmd_test(args):
+    from .checks import lamp_test
     migrate()
     lamps = load_lamps(args.lamps)
     dp = args.dp or load_settings().get("dp", "colour")
     print(f"Control mode: {dp}")
-    bulbs = [Bulb(l, dp, max_rate=4) for l in lamps]
-    for b in bulbs:
-        b.start()
-    seq = [("red", (0, 1, 1)), ("green", (120, 1, 1)), ("blue", (240, 1, 1)),
-           ("white", (0, 0, 1)), ("dimmed purple", (280, 1, 0.15))]
     try:
-        for name, hsv in seq:
-            print(f"-> {name}")
-            for b in bulbs:
-                b.set_target(hsv)
-            time.sleep(1.5)
-            for b in bulbs:
-                print(f"   {b.name:<25} {'OK' if b.ok else 'ERROR: ' + b.err}")
-        print("\nResponse time per lamp (round trip, median of 8 measurements):")
-        rtts = {}
-        for b in bulbs:
-            ms = b.measure_rtt()
-            if ms is None:
-                print(f"   {b.name:<25} not connected")
-            else:
-                rtts[b.name] = ms
-                print(f"   {b.name:<25} {ms:5.0f} ms")
-        if len(rtts) > 1:
-            slow = max(rtts.values())
-            tips = [(nm, (slow - ms) / 2.0) for nm, ms in rtts.items() if (slow - ms) / 2.0 >= 10]
-            if tips:
-                print(f"\nAre the lamps visibly out of step? Give the faster lamps a \"delay_ms\" in {args.lamps}:")
-                for nm, d in tips:
-                    print(f"   {nm:<25} delay_ms = {d:.0f}")
-        print("\nSpeed test: switching as fast as possible for 5 s...")
-        t0 = time.monotonic()
-        i = 0
-        while time.monotonic() - t0 < 5:
-            for b in bulbs:
-                b.set_target(((i * 90) % 360, 1, 1), urgent=True)
-            i += 1
-            time.sleep(0.05)
-        rates = [f"{b.name} {b.send_rate():.1f}/s" for b in bulbs]
-        print("   sent: " + ", ".join(rates))
+        lamp_test(lamps, dp, out=print)
     except KeyboardInterrupt:
         pass
     finally:
@@ -221,13 +174,14 @@ def cmd_run(args):
     inp = args.input
     if inp and inp.lower() == "default":
         inp = None
-        save_settings({"input": None})
+        save_settings({"input": None, "input_loopback": None})
     elif inp and not args.file:
-        save_settings({"input": inp})                       # remembered for next time
+        save_settings({"input": inp, "input_loopback": None})  # remembered for next time
     elif not inp and not args.mic and not args.file and cfg.get("input"):
         inp = cfg["input"]
         print(f"Saved audio input: {inp}   (pick another: --input ...; back to default: --input default)")
-    src = AudioSource(input_name=inp, mic=args.mic, wav_path=args.file, rec_path=args.record)
+    src = AudioSource(input_name=inp, mic=args.mic, wav_path=args.file, rec_path=args.record,
+                      input_loopback=cfg.get("input_loopback") if inp and inp == cfg.get("input") else None)
     gen = src.blocks()
     try:
         first = next(gen)
@@ -282,20 +236,11 @@ def cmd_run(args):
             for block in _chain(first, gen):
                 now = time.monotonic()
                 if dash is not None:
-                    for cmd in dash.pending():
-                        new_dp = cmd.pop("dp", None)
-                        save = {}
-                        if new_dp and new_dp != dp:
-                            dp = new_dp
-                            extra["dp"] = dp
-                            for b in bulbs:
-                                b.set_mode(dp)
-                            save["dp"] = dp
-                            engine.note(engine.ev["t"] if engine.ev else 0.0, "setting", f"setting: dp = {dp}")
-                        if cmd:
-                            save.update(engine.apply(cmd, now))
-                        if save and persist:
-                            save_settings(save)
+                    cmds = dash.pending()
+                    if cmds:
+                        state = {"dp": dp, "extra": extra}
+                        apply_commands(cmds, engine, bulbs, state, now, persist)
+                        dp = state["dp"]
                 while not keys.empty():                 # calibration mode only
                     k = keys.get().lower()
                     if k == "q":
@@ -381,181 +326,16 @@ def _exit_summary(engine, bulbs, dp, gamma, persist):
 # --------------------------------------------------------------------------
 # check: is everything ready for a set?
 # --------------------------------------------------------------------------
-class _Report:
-    def __init__(self):
-        self.problems = 0
-        self.warnings = 0
-
-    def line(self, label, status, detail=""):
-        mark = {"ok": "OK  ", "warn": "WARN", "bad": "FAIL", "info": "    "}[status]
-        if status == "bad":
-            self.problems += 1
-        elif status == "warn":
-            self.warnings += 1
-        print(f"  [{mark}] {label:<26} {detail}")
-
-
-def _tcp_reachable(ip, port=TUYA_PORT, timeout=1.5):
-    t0 = time.perf_counter()
-    try:
-        with socket.create_connection((ip, port), timeout=timeout):
-            return True, (time.perf_counter() - t0) * 1000.0, ""
-    except OSError as e:
-        return False, None, str(e) or e.__class__.__name__
-
-
-def _check_lamp(l):
-    """(status, detail) for one lamp: reachable, and does the key work?"""
-    ip = l.get("ip") or ""
-    name = l.get("name") or l.get("id", "lamp")
-    if not ip:
-        return name, "bad", "no IP address in the lamp list (look it up in your router)"
-    ok, ms, err = _tcp_reachable(ip)
-    if not ok:
-        return name, "bad", f"{ip} not reachable ({err}). Switched on? Same network? IP changed?"
-    try:
-        import tinytuya
-    except ImportError:
-        return name, "warn", f"{ip} reachable in {ms:.0f} ms (tinytuya missing, key not checked)"
-    try:
-        d = tinytuya.Device(l["id"], address=ip, local_key=l.get("key", ""), version=float(l.get("version") or 3.3))
-        d.set_socketTimeout(2.0)
-        d.set_socketRetryLimit(1)
-        t0 = time.perf_counter()
-        st = d.status()
-        rtt = (time.perf_counter() - t0) * 1000.0
-        try:
-            d.close()
-        except Exception:
-            pass
-    except Exception as e:
-        return name, "bad", f"{ip}: {e}"
-    if not isinstance(st, dict) or "Error" in st:
-        err = st.get("Error") if isinstance(st, dict) else "no answer"
-        return name, "bad", (f"{ip} answers, but: {err}. Wrong key or version? Run the tinytuya wizard "
-                             "and setup again (keys change when a lamp is re-paired in the app).")
-    return name, "ok", f"{ip} v{l.get('version') or '3.3'}, key OK, answers in {rtt:.0f} ms"
-
-
-def _check_audio(rep, timeout=4.0):
-    try:
-        import soundcard as sc
-    except Exception as e:
-        rep.line("audio (soundcard)", "bad", f"cannot load soundcard: {e}")
-        return
-    result = {}
-
-    def probe():
-        try:
-            spk = sc.default_speaker()
-            result["name"] = spk.name
-            mic = sc.get_microphone(id=str(spk.name), include_loopback=True)
-            with mic.recorder(samplerate=44100, blocksize=512) as rec:
-                data = rec.record(numframes=44100)
-            import numpy as np
-            rms = float(np.sqrt(np.mean(np.square(data)))) if data.size else 0.0
-            result["db"] = 20.0 * np.log10(rms + 1e-9)
-        except Exception as e:
-            result["err"] = str(e)
-
-    th = threading.Thread(target=probe, daemon=True)
-    th.start()
-    th.join(timeout)
-    name = result.get("name", "?")
-    if "err" in result:
-        rep.line("audio loopback", "bad", f"{name}: {result['err']}")
-    elif "db" not in result:
-        rep.line("audio loopback", "warn", f"{name}: no data within {timeout:.0f} s "
-                                           "(normal on some PCs when nothing is playing)")
-    elif result["db"] < -70:
-        rep.line("audio loopback", "ok", f"{name}: works, but silent now (play something to see a level)")
-    else:
-        rep.line("audio loopback", "ok", f"{name}: works, level {result['db']:.0f} dB")
-
-
 def cmd_check(args):
+    from . import checks
     print(f"LSC DJ Sync {__version__}: checking whether everything is ready for a set\n")
-    rep = _Report()
-    print("Software")
-    py = sys.version_info
-    rep.line("Python", "ok" if py >= (3, 8) else "bad",
-             f"{platform.python_version()} ({platform.architecture()[0]}) on {platform.system()} {platform.release()}"
-             + ("" if py >= (3, 8) else "  -> Python 3.8 or newer is needed"))
-    for mod, need, hint in (("numpy", True, ""), ("tinytuya", True, ""), ("soundcard", True, "live audio"),
-                            ("qrcode", False, "optional: QR code for the dashboard (pip install qrcode)")):
-        try:
-            m = __import__(mod)
-            rep.line(mod, "ok", getattr(m, "__version__", getattr(m, "version", "")) or "installed")
-        except Exception as e:
-            if need:
-                rep.line(mod, "bad", f"missing ({e.__class__.__name__}) -> pip install -r requirements.txt")
-            else:
-                rep.line(mod, "info", hint)
-    import shutil
-    rep.line("ffmpeg", "info", "found (mp3/flac/m4a can be analyzed)" if shutil.which("ffmpeg")
-             else "optional: not found (only needed to analyze mp3/flac/m4a; WAV always works)")
-
-    print("\nFiles")
-    if not os.path.exists(SETTINGS) and (os.path.exists(OLD_SETTINGS) or os.path.exists(OLD_LAMPS)):
-        rep.line("v1.0.0 files", "info", f"{OLD_SETTINGS}/{OLD_LAMPS} found: taken over at the next run")
-    cfg = load_settings()
-    if os.path.exists(SETTINGS):
-        rep.line(SETTINGS, "ok", f"latency {cfg.get('latency_ms', 100)} ms, mode {cfg.get('dp', 'colour')}, "
-                                 f"style {cfg.get('style', 'mix')}, colours {cfg.get('theme', 'auto')}")
-    else:
-        rep.line(SETTINGS, "info", "not there yet (made after the first run; defaults are used)")
-    lamp_path = args.lamps if os.path.exists(args.lamps) or args.lamps != LAMPS else \
-        (OLD_LAMPS if os.path.exists(OLD_LAMPS) else LAMPS)
-    lamps = []
-    if not os.path.exists(lamp_path):
-        rep.line(lamp_path, "bad", "not found -> run: python lsc_dj.py setup")
-    else:
-        try:
-            with open(lamp_path, encoding="utf-8") as f:
-                data = json.load(f)
-            lamps = [l for l in data if isinstance(l, dict) and l.get("enabled", True)]
-            rep.line(lamp_path, "ok" if lamps else "bad",
-                     f"{len(lamps)} lamp(s) enabled" if lamps else "no lamps enabled")
-        except ValueError as e:
-            rep.line(lamp_path, "bad", f"not valid JSON: {e}")
-
-    if lamps and not args.no_lamps:
-        print("\nLamps (in this order: left to right)")
-        results = [None] * len(lamps)
-
-        def worker(i, l):
-            results[i] = _check_lamp(l)
-        threads = [threading.Thread(target=worker, args=(i, l), daemon=True) for i, l in enumerate(lamps)]
-        for t in threads:
-            t.start()
-        for t in threads:
-            t.join(8.0)
-        for i, r in enumerate(results):
-            if r is None:
-                rep.line(lamps[i].get("name", f"lamp {i + 1}"), "bad", "no answer within 8 s")
-            else:
-                rep.line(*r)
-
-    if not args.no_audio:
-        print("\nAudio")
-        _check_audio(rep)
-
-    print("\nDashboard")
-    port = args.web_port or int(cfg.get("web_port", DEFAULT_WEB_PORT))
-    s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-    try:
-        s.bind(("0.0.0.0", port))
-        rep.line(f"port {port}", "ok", "free")
-    except OSError:
-        rep.line(f"port {port}", "warn", "in use (LSC DJ Sync already running? or use --web-port)")
-    finally:
-        s.close()
-
+    res = checks.Results(out=print)
+    port = args.web_port or int(load_settings().get("web_port", DEFAULT_WEB_PORT))
+    checks.collect(res, lamps_path=args.lamps, port=port, lamps=not args.no_lamps, audio=not args.no_audio)
     print()
-    if rep.problems:
-        print(f"{rep.problems} problem(s) found. Fix the FAIL lines above, then run check again.")
+    print(res.summary())
+    if res.problems:
         sys.exit(1)
-    print("Everything looks ready." + (f" ({rep.warnings} warning(s))" if rep.warnings else ""))
 
 
 # --------------------------------------------------------------------------
@@ -566,6 +346,10 @@ def build_parser():
                                 description=f"LSC Smart Connect (Tuya) DJ light sync {__version__}")
     p.add_argument("--version", action="version", version=f"LSC DJ Sync {__version__}")
     sub = p.add_subparsers(dest="cmd", required=True, metavar="command")
+
+    g = sub.add_parser("app", aliases=["gui"], help="open the app window (the default without a command)")
+    g.add_argument("--web-port", type=int, default=None, help=f"port of the app and dashboard (default {DEFAULT_WEB_PORT})")
+    g.add_argument("--no-window", action="store_true", help="don't open a window; only print the link")
 
     s = sub.add_parser("setup", help=f"make {LAMPS} from tinytuya's devices.json")
     s.add_argument("--devices", default="devices.json")
@@ -640,9 +424,15 @@ def build_parser():
 
 
 def main(argv=None):
+    argv = sys.argv[1:] if argv is None else list(argv)
+    if not argv:
+        argv = ["app"]                     # no command (double-click): open the app
     args = build_parser().parse_args(argv)
     runtime.reset()
-    if args.cmd == "setup":
+    if args.cmd in ("app", "gui"):
+        from .app import cmd_app
+        cmd_app(args)
+    elif args.cmd == "setup":
         cmd_setup(args)
     elif args.cmd == "test":
         cmd_test(args)

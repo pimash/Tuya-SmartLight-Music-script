@@ -76,3 +76,18 @@ def test_blocks_are_exact(tmp_path):
     blocks = list(file_blocks(open_audio_file(str(p)), 512))
     assert all(len(b) == 512 for b in blocks)
     assert len(blocks) == len(SIG) // 512
+
+
+def test_find_input_by_name_and_kind():
+    from types import SimpleNamespace
+
+    from lscdj.audio import find_input
+    devs = [SimpleNamespace(name="DDJ-FLX4 (Pioneer DJ)", isloopback=False),
+            SimpleNamespace(name="Speakers (Realtek(R) Audio)", isloopback=True),
+            SimpleNamespace(name="DDJ-FLX4 (Pioneer DJ)", isloopback=True)]
+    sc = SimpleNamespace(all_microphones=lambda include_loopback=False: devs)
+    assert find_input(sc, "ddj") is devs[0]                          # the name only: the first match
+    assert find_input(sc, "DDJ-FLX4 (Pioneer DJ)", loopback=True) is devs[2]
+    assert find_input(sc, "DDJ-FLX4 (Pioneer DJ)", loopback=False) is devs[0]
+    assert find_input(sc, "Speakers", loopback=False) is devs[1]     # no microphone of that name: take it anyway
+    assert find_input(sc, "Headset") is None
