@@ -71,6 +71,9 @@
   .tbtns .lbl { font-size: 14px; }
   .tbtns .lbl small { display: block; color: var(--muted); font-size: 12px; }
   .tbtns .wide { grid-column: span 2; }
+  .live2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .live2 button { min-height: 72px; font-size: 18px; font-weight: 650; }
+  .live2 button[aria-pressed="true"] { background: #f5d76e; border-color: #f5d76e; color: #14161c; }
   .seg { display: flex; background: #10131a; border: 1px solid var(--line); border-radius: 12px; padding: 3px; gap: 3px; }
   .seg button { flex: 1; border: 0; background: transparent; padding: 8px 6px; min-height: 38px; border-radius: 9px;
     font-size: 14px; }
@@ -124,6 +127,14 @@
   <section class="stage" id="stage" aria-label="Lamps"></section>
 
   <div class="grid">
+    <section class="card">
+      <h2>Take over</h2>
+      <div class="live2"><button id="dropNow" class="primary">Drop now</button>
+        <button id="blackout" aria-pressed="false">Blackout</button></div>
+      <p class="hint" style="margin-top:10px"><b>Drop now</b> starts the drop at this moment. <b>Blackout</b> keeps the
+        lamps dark until you press it again or press Drop now.</p>
+    </section>
+
     <section class="card">
       <h2>Music</h2>
       <div class="row"><span class="chip" id="mode">--</span><span class="fx" id="fx"></span></div>
@@ -265,6 +276,8 @@ function buildStatic() {
   $("halfBeat").onclick = () => send({ latency_half_beat: true }, "Shifted half a beat. Check the flash again.");
   $("calib").onclick = () => send({ calibrate: $("calib").getAttribute("aria-pressed") !== "true" });
   $("pause").onclick = () => send({ pause: $("pause").getAttribute("aria-pressed") !== "true" });
+  $("dropNow").onclick = () => send({ drop_now: true }, "Drop!");
+  $("blackout").onclick = () => send({ blackout: $("blackout").getAttribute("aria-pressed") !== "true" }, null);
   $("newColor").onclick = () => send({ new_colour: true }, "New colour on its way");
   let rt = null;
   $("maxb").oninput = () => {
@@ -340,6 +353,7 @@ function render(s) {
   $("lat").textContent = st.latency_ms != null ? st.latency_ms : "--";
   $("calib").setAttribute("aria-pressed", String(!!st.calibrate));
   $("pause").setAttribute("aria-pressed", String(!!st.pause));
+  $("blackout").setAttribute("aria-pressed", String(!!st.blackout));
   setPressed($("dp"), s.dp || "");
   setPressed($("style"), st.style || "");
   setPressed($("themes"), st.theme || "");

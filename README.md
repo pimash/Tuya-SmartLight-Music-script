@@ -70,7 +70,8 @@ times a second. It sends each lamp its colour **a little ahead of the beat** (yo
 
 LSC lamps are Tuya lamps. A Tuya lamp only obeys commands that are locked with its own secret key (the
 *local key*). Only the Tuya cloud knows that key, so the program fetches it **once**, with your own free
-developer account. After that, the cloud is never used again: the show runs on your PC and your wifi only.
+developer account. After that, the cloud is only used when you add a new lamp: the show runs on your PC and your
+wifi only.
 
 ## Getting started
 
@@ -79,13 +80,16 @@ developer account. After that, the cloud is never used again: the show runs on y
 1. Download the program: on GitHub click **Code → Download ZIP**, and unzip it, for example to your Desktop.
 2. Install **Python** from [python.org](https://www.python.org/downloads/). In the first screen of the
    installer, tick **Add python.exe to PATH**.
-3. Double-click **`install.bat`** in the program folder. It installs the packages the program needs (numpy,
-   tinytuya, soundcard and qrcode). This takes a minute.
-4. Double-click **`start.bat`**. A window with the app opens.
+3. Double-click **`start.bat`** in the program folder. The first time it installs the packages the program needs
+   (numpy, tinytuya, soundcard and qrcode), which takes about a minute. Then a window with the app opens.
 
-A black window opens too: that is the program itself. **Keep it open** while you use LSC DJ Sync. Closing
-it, or **Quit** in the app, stops everything. The app is a page that runs on your own PC; it opens
-in a Microsoft Edge window. Lost the window? The black window shows the link to open it again.
+That is the only file you ever start. Rather start it from your desktop? Click **Create desktop shortcut** on the
+**Settings** page.
+
+A black window opens too (the shortcut keeps it minimized): that is the program itself. **Keep it open** while
+you use LSC DJ Sync. Closing it, or **Quit** in the app, stops everything. The app is a page that runs on your
+own PC; it opens in a Microsoft Edge window. Lost the window? The black window shows the link to open it
+again.
 
 Everything is done with buttons in the app from here on. There are five pages: **Show**, **Lamps**,
 **Analyze**, **Check** and **Settings**.
@@ -143,12 +147,27 @@ problems below).
 | *Your Tuya project has no devices* | Do step 4 (link Smart Life). Linked already? Then the data center of the project is not the one of your Smart Life account: add the right data center to the project and choose it in the app. |
 | *The project has no permission* | Tab **Service API** → **Go to Authorize** → add **IoT Core** and **Authorization Token Management** (pop-up blockers off). |
 | *The free IoT Core trial has expired* | The trial lasts a month. **Cloud → Cloud Services** (or **Project Management**) → **IoT Core** → **Extend Trial Period**. Approval takes from minutes to a day or two. You only need it when you fetch keys again; the show itself never uses the cloud. |
-| *No IP address found for …* | That lamp is not switched on (wall switch?), or on another network (guest wifi), or Windows blocked the search (see *Your phone can't connect* in [Problems and tips](#problems-and-tips)). Type its IP address on the Lamps page; your router shows it. Tip: give the lamps a fixed IP address in your router. |
+| *No IP address found for …* | That lamp is not switched on (wall switch?), or on another network (guest wifi), or Windows blocked the search (see *Your phone can't connect* in [Problems and tips](#problems-and-tips)). Switch it on and click **Update IP addresses** on the Lamps page, or type the address there; your router shows it. |
 | The QR code doesn't scan | Turn off dark-mode extensions in your browser (like Dark Reader) and reload the page. |
 | Your lamps are in the LSC Smart Connect app | That account can't be linked: do step 2. |
 
 The program saves the codes in `tinytuya.json` and the keys in `devices.json` and `lamps.json`, in the
 program folder. **Keep these files to yourself**: with them anyone on your network can control your lamps.
+
+#### Adding a lamp later
+
+![The Add lamp window: the devices found on the network, one with the button Add and one that still needs its key](docs/images/app-add-lamp.png)
+
+Bought another lamp? Add it to Smart Life (step 2), switch it on, and click **Add lamp…** on the **Lamps** page. The
+program searches your network and lists every Tuya device it finds:
+
+- **Add**: the program knows the key of this lamp. One click and it is in your list. When you saved the two codes
+  from step 3, the program asks your Tuya account for the key of a new lamp by itself.
+- **Enter key**: the key is not known yet. Click **Import from Tuya** to get it, or type the local key yourself if
+  you have it, for example from Home Assistant or the tinytuya wizard.
+
+The lamp is tried before it is added, so a wrong key or a lamp that is switched off shows up right away and not
+during your set. **Remove** takes a lamp out of the list; it stays in Smart Life.
 
 ### 4. Put the lamps in the right order
 
@@ -163,12 +182,15 @@ The program needs to know where every lamp stands, from left to right. On the **
 
 ![Set lamp positions: "Where does the white lamp stand?" with the buttons Left, Middle and Right](docs/images/app-calibrate.png)
 
-On the same page you can rename lamps, fix an IP address, switch a lamp off for the show, change the order
-with the arrows, and **Run lamp test**: they go red, green, blue, white and purple, and the program
-measures how fast every lamp reacts. If one lamp is visibly faster than the others, the test suggests a
-**hold back** value for it, which keeps it in step with the others. Otherwise leave *Hold back* at 0: the
-timing of all lamps together is set on the Show page (step 6). Click **Save changes** when you changed
-something.
+On the same page you can rename lamps, switch a lamp off for the show, change the order with the arrows, and
+**Run lamp test**: they go red, green, blue, white and purple, and the program measures how fast every lamp
+reacts. If one lamp is visibly faster than the others, the test suggests a **hold back** value for it, which
+keeps it in step with the others. Otherwise leave *Hold back* at 0: the timing of all lamps together is set on
+the Show page (step 6). Click **Save changes** when you changed something.
+
+**Update IP addresses** finds lamps that got a new address from your router. During a show the program does this by
+itself for a lamp it can't reach. **Light without a show** switches all lamps off, or gives them white light or
+one colour, for when you are not playing.
 
 ### 5. Check that everything is ready
 
@@ -210,10 +232,14 @@ Click **Start show** and play music. That's all.
 - **Light**: on the Show page you choose the style (*Calm*, *Mix*, *Wild*), the colour theme (*Auto*
   follows the mood of the music; or a fixed palette like *Neon*, *Ocean*, *Fire*), the maximum brightness,
   and **Next colour**. **Pause effects** gives steady warm light, for between sets.
+- **Take over** (not needed: the show runs by itself): **Drop now** (key `D`) starts the drop at the moment you
+  press it, for a drop the program doesn't hear. **Blackout** (key `B`) keeps the lamps dark until you press it
+  again or press *Drop now*.
 - **Record this set** saves what the program hears in the `recordings` folder, to analyze it afterwards.
 - **Preview without lamps** shows the light only on the screen, to try things out.
 
-Everything you change is saved for the next time.
+Everything you change is saved for the next time. What the lamps do when you stop the show (**warm light** or
+**off**) is on the Settings page.
 
 ![The Settings page: where the program listens (what you hear on this PC, an output of your controller, or a microphone), the control mode, safe mode](docs/images/app-settings.png)
 
@@ -223,7 +249,8 @@ Everything you change is saved for the next time.
 
 The **Phone remote** card on the Show page has a QR code. Scan it with your phone's camera (same wifi as the PC) and you see the show
 live in the DJ booth: the lamps, the tempo, the key, where you are in the phrase, and what happened. You
-can also change the timing, the style, the colours and the brightness, or pause the effects.
+can also press **Drop now** and **Blackout**, change the timing, the style, the colours and the brightness, or
+pause the effects.
 
 The link contains a secret code, so nobody else on the network can change your lights. The first time,
 Windows may ask whether Python may use the network: allow **Private networks**, otherwise your phone can't
@@ -247,8 +274,6 @@ and the breakdowns. **Open report** for all the details:
 - a preview: press **Play** and you hear the recording while the lamps on screen do what your real lamps
   would do
 - a list of everything the program heard and did; click a line to jump there
-
-You can also drag a recording onto **`analyze.bat`**.
 
 ### Check the beats and drops yourself
 
@@ -341,7 +366,9 @@ gliding.
 | *LSC DJ Sync seems to be running already* | It is still open (maybe the black window is minimised). The program opens its window again. |
 | No sound / the level stays at zero | rekordbox with ASIO: turn on **PC MASTER OUT** in rekordbox and pick that output on the Settings page. Then run the Check. |
 | Your phone can't connect | Same wifi as the PC? Allow Python on **Private networks** in the Windows firewall, and make sure Windows treats your home wifi as private: Settings > Network & internet > Wi-Fi > *your network* properties > **Private network**. Guest networks often block devices from seeing each other. |
-| A lamp is not reachable | Switched on at the wall? Same network? IP changed? Give the lamps a fixed IP address in your router, and check the Lamps page. |
+| A lamp is not reachable | Switched on at the wall? Same network? Then click **Update IP addresses** on the Lamps page: your router may have given it a new address. A fixed IP address in your router prevents this. |
+| *Add lamp* doesn't find the lamp | It must be switched on, in Smart Life, and on the same network as this PC (not a guest network). The search listens to the lamps, so Windows must allow Python on **Private networks**, see *Your phone can't connect*. You can also type the ID, key and IP address under *Details*. |
+| Installing the packages failed | Is the PC online? Start `start.bat` again to retry. The message above the error says which package is the problem. |
 | *responds, but … key … is probably wrong* | The lamp was removed and added again in Smart Life: click **Import lamps** again. |
 | The lamps stutter | Wifi bulbs manage about 8 to 12 updates per second. Good 2.4 GHz signal helps; on the command line `--max-rate 7` sends less. |
 | The light lands between the kicks (on the "and") | The timing is too low. It is not about your internet speed: lamps need a few hundred ms to react. On the Show page: **Timing test** on, then **Shift half a beat** (step 6). |
@@ -359,7 +386,10 @@ lamps that had to reconnect).
 2. Copy everything into your program folder, but **keep your own files**: `settings.json`, `lamps.json`,
    `devices.json`, `tinytuya.json` and the `recordings` folder (the download doesn't contain them, so
    copying over is safe).
-3. Double-click `install.bat` (new versions can need new packages), then `start.bat`.
+3. Double-click `start.bat`. It installs new packages by itself when the new version needs them.
+
+**Coming from 2.3.0 or older?** `install.bat`, `check.bat`, `calibrate.bat` and `analyze.bat` are gone: everything they
+did is in the app. You can delete them from your program folder.
 
 **Coming from 1.0.0?** Your `instellingen.json` and `lampen.json` are taken over automatically into
 `settings.json` and `lamps.json` the first time. The saved latency is corrected for a bug in 1.0.0 (it shifted
@@ -374,9 +404,9 @@ Everything in the app can also be done with commands, for example to start the s
 |---|---|
 | `python lsc_dj.py` | the app (the same as `start.bat`) |
 | `python lsc_dj.py run` | the show in the terminal (stop with Ctrl+C), with the phone dashboard |
-| `python lsc_dj.py run --calibrate` | tune the timing: `[` `]` ±10 ms, `{` `}` ±50 ms, `m` control mode, `q` save (`calibrate.bat`) |
-| `python lsc_dj.py analyze set.wav` | analyze a recording (`analyze.bat`); `--marks file.json` uses your marks |
-| `python lsc_dj.py check` | the check (`check.bat`) |
+| `python lsc_dj.py run --calibrate` | tune the timing: `[` `]` ±10 ms, `{` `}` ±50 ms, `h` half a beat, `m` control mode, `q` save |
+| `python lsc_dj.py analyze set.wav` | analyze a recording; `--marks file.json` uses your marks |
+| `python lsc_dj.py check` | the check |
 | `python lsc_dj.py test` | the lamp test |
 | `python lsc_dj.py setup` | make `lamps.json` from the `devices.json` of tinytuya's own wizard (`python -m tinytuya wizard`) |
 | `python lsc_dj.py audio` | list the audio devices |
@@ -437,14 +467,17 @@ The code is in the `lscdj` package; `lsc_dj.py` only starts it (`python -m lscdj
 | `app.py`, `web/app.html` | the app: a local web server with the pages, the show in a background thread, jobs |
 | `dashboard.py`, `web/dashboard.html` | phone dashboard (standard library web server + Server-Sent Events) |
 | `report.py`, `web/report.html` | set analysis and HTML report |
-| `checks.py`, `tuya.py`, `live.py` | the check and lamp test, getting the lamps from the Tuya cloud, live settings |
+| `discover.py`, `tuya.py` | searching, adding and removing lamps, following changed IP addresses; getting the lamps from the Tuya cloud |
+| `packages.py` | installs what `requirements.txt` asks for when the app starts (standard library only) |
+| `checks.py`, `live.py` | the check and lamp test, live settings |
 | `cli.py`, `settings.py`, `rekordbox.py` | commands, settings files, rkbx_link OSC |
 
 The app only accepts changes from the PC itself (and every request needs the secret code); the phone gets
-the live dashboard. The cloud is only contacted when you click *Import lamps*.
+the live dashboard. The cloud is only contacted when you click *Import lamps*, and when a search for lamps finds
+a new device without a key while the Access ID and Secret are saved.
 
 Tests (no lamps or audio device needed; they use synthetic DJ tracks with known beats and drops from
-`tests/synth.py`, simulated lamps, and a fake Tuya cloud):
+`tests/synth.py`, simulated lamps, a fake lamp that speaks the Tuya protocol on this PC, and a fake Tuya cloud):
 ```
 pip install pytest
 python -m pytest

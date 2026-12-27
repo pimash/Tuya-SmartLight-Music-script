@@ -19,7 +19,11 @@ if sys.version_info < (3, 8):
     sys.exit("LSC DJ Sync needs Python 3.8 or newer.")
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from lscdj.cli import main  # noqa: E402
 
 if __name__ == "__main__":
+    if sys.argv[1:2] in ([], ["app"], ["gui"]):        # the app installs the packages it misses by itself
+        from lscdj import packages
+        if not packages.ensure():
+            sys.exit(1)
+    from lscdj.cli import main
     main()

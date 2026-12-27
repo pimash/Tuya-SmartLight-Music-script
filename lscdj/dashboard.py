@@ -56,6 +56,8 @@ COMMANDS = {
     "calibrate": _bool,
     "pause": _bool,
     "new_colour": _bool,
+    "drop_now": _bool,
+    "blackout": _bool,
     "dp": _choice(DP_MODES),
 }
 

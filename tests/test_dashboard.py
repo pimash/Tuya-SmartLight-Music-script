@@ -92,11 +92,13 @@ def test_stream(dash):
 def test_validate():
     assert validate({"latency_delta": -10}) == {"latency_delta": -10.0}
     assert validate({"pause": True, "dp": "music"}) == {"pause": True, "dp": "music"}
-    for bad in ({}, {"latency_ms": 500}, {"latency_ms": True}, {"pause": "yes"}, {"theme": "pink"}, []):
+    assert validate({"drop_now": True, "blackout": False}) == {"drop_now": True, "blackout": False}
+    for bad in ({}, {"latency_ms": 500}, {"latency_ms": True}, {"pause": "yes"}, {"theme": "pink"},
+                {"blackout": 1}, []):
         with pytest.raises(ValueError):
             validate(bad)
     assert set(COMMANDS) == {"latency_delta", "latency_ms", "latency_half_beat", "style", "theme",
-                             "max_brightness", "calibrate", "pause", "new_colour", "dp"}
+                             "max_brightness", "calibrate", "pause", "new_colour", "dp", "drop_now", "blackout"}
 
 
 def test_urls(dash):

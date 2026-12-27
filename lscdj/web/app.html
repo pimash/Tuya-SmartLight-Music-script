@@ -153,7 +153,7 @@
 
   /* lamps */
   .lamprows { display: flex; flex-direction: column; gap: 8px; }
-  #lampsList { --lcols: 34px 1.3fr 1fr 48px 100px 54px 84px 76px; }
+  #lampsList { --lcols: 34px 1.3fr 1fr 48px 100px 54px 84px 76px 78px; }
   .lrow { display: grid; grid-template-columns: var(--lcols); gap: 10px; align-items: center;
     background: #11151d; border: 1px solid var(--line); border-radius: 9px; padding: 8px 10px; }
   .lrow.lit { border-color: #f5d76e; box-shadow: 0 0 0 1px #f5d76e inset, 0 0 22px rgba(245, 215, 110, .18); }
@@ -165,6 +165,20 @@
   .lrow .arrows { display: flex; gap: 4px; }
   .lhead { display: grid; grid-template-columns: var(--lcols); gap: 10px; padding: 0 10px 2px;
     color: var(--muted); font-size: 12px; white-space: nowrap; }
+  .found { display: flex; flex-direction: column; gap: 6px; margin-top: 12px; max-height: 260px; overflow: auto; }
+  .frow { display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: center; background: #11151d;
+    border: 1px solid var(--line); border-radius: 9px; padding: 8px 12px; }
+  .frow small { display: block; color: var(--muted); font-size: 12.5px; }
+  .formgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 14px; }
+  .dialog.wide { width: min(720px, 94vw); max-height: 92vh; overflow: auto; }
+  .dialog h3 { font-size: 14px; margin: 18px 0 0; color: #c7cdda; }
+  .live2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .live2 button { min-height: 54px; font-size: 16px; font-weight: 650; }
+  .live2 button[aria-pressed="true"] { background: #f5d76e; border-color: #f5d76e; color: #14161c; }
+  input.huebar { appearance: none; -webkit-appearance: none; height: 14px; border-radius: 99px; margin: 7px 0;
+    background: linear-gradient(90deg, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00); }
+  input.huebar::-webkit-slider-thumb { -webkit-appearance: none; width: 20px; height: 20px; border-radius: 50%;
+    background: #fff; border: 2px solid #14161c; cursor: pointer; }
   .lit-banner { margin-top: 12px; display: flex; align-items: center; gap: 12px; background: #2a2510; border: 1px solid #5c5020;
     color: #f8e7a8; padding: 10px 12px; border-radius: 8px; }
   .steps { margin: 0; padding-left: 20px; color: #c7cdda; font-size: 14px; }
@@ -296,6 +310,12 @@
               <span>Beat</span><div class="dots" id="beats"><i class="one"></i><i></i><i></i><i></i></div>
               <span>Phrase</span><div class="cells" id="cells"></div>
             </div>
+            <h2 style="margin-top:22px">Take over</h2>
+            <div class="live2"><button id="dropNow" class="primary" disabled>Drop now</button>
+              <button id="blackout" aria-pressed="false" disabled>Blackout</button></div>
+            <p class="hint" style="margin-top:8px">Not needed: the show runs by itself. <b>Drop now</b> (key D) starts a
+              drop that the program doesn't hear. <b>Blackout</b> (key B) keeps the lamps dark until you press it again
+              or press Drop now.</p>
           </div>
         </section>
 
@@ -349,23 +369,33 @@
 
       <section class="card">
         <h2>Lamps</h2>
-        <div id="lampsEmpty" class="placeholder" hidden>No lamps yet. Import them from your Tuya account below; it takes
-          about a minute.</div>
+        <div id="lampsEmpty" hidden>
+          <p class="hint" style="margin-top:0">No lamps yet. <b>Import from Tuya</b> below gets all your lamps at once,
+            with their keys. Do you know the device ID and local key of a lamp already? Then use <b>Add lamp</b>.</p>
+          <div class="row" style="margin-top:12px"><button class="primary" id="emptyImport">Import from Tuya</button>
+            <button id="emptyAdd">Add lamp…</button></div>
+        </div>
         <div id="lampsList" hidden>
           <div class="lhead"><span>#</span><span>Name</span><span>IP address</span><span>Protocol</span>
-            <span>Hold back (ms)</span><span>Enabled</span><span></span><span></span></div>
+            <span>Hold back (ms)</span><span>Enabled</span><span></span><span></span><span></span></div>
           <div class="lamprows" id="lampRows"></div>
           <div class="lit-banner" id="litBanner" hidden><span id="litText"></span>
             <button class="mini" id="litOff" style="margin-left:auto">End identify</button></div>
           <div class="row" style="margin-top:14px">
-            <button class="primary" id="calStart">Set positions…</button>
+            <button class="primary" id="addLamp">Add lamp…</button>
+            <button id="calStart">Set positions…</button>
             <button id="lampsTest">Run lamp test</button>
+            <button id="ipFind">Update IP addresses</button>
             <button id="lampsSave" disabled>Save changes</button>
             <span class="hint" id="lampsDirty"></span>
           </div>
+          <div class="progress indet" id="ipProg" hidden><div></div></div>
+          <div class="note" id="ipResult" hidden></div>
+          <div class="err" id="ipErr" hidden></div>
           <p class="hint"><b>Identify</b> lights one lamp white and turns the others off. <b>Set positions</b> does this
             for every lamp and puts them in order. <b>Hold back</b> only keeps a lamp that responds faster than the
-            others in step with them; the lamp test suggests a value, otherwise leave it at 0. Light too late or too
+            others in step with them; the lamp test suggests a value, otherwise leave it at 0. <b>Update IP
+            addresses</b> finds lamps that got a new address from your router; a running show does this by itself. Light too late or too
             early on all lamps? That is the <b>Timing</b> on the Show page.</p>
         </div>
         <div id="testBox" hidden>
@@ -375,7 +405,23 @@
         </div>
       </section>
 
-      <section class="card" style="margin-top:14px">
+      <section class="card" style="margin-top:14px" id="roomCard" hidden>
+        <h2>Light without a show</h2>
+        <div class="grid" style="margin-top:0">
+          <div><div class="seg" id="roomMode"><button data-v="off">Off</button><button data-v="white">White</button>
+            <button data-v="colour">Colour</button></div>
+            <p class="hint">For all enabled lamps, when no show is running. What the lamps do after a show is on the
+              Settings page.</p></div>
+          <div><label id="roomBrightRow"><span class="muted" style="font-size:13px">Brightness <b id="roomBrightV" style="float:right">80%</b></span>
+              <input type="range" id="roomBright" min="1" max="100" value="80"></label>
+            <label id="roomWarmRow"><span class="muted" style="font-size:13px">Cool to warm</span>
+              <input type="range" id="roomWarm" min="0" max="100" value="100"></label>
+            <label id="roomHueRow" hidden><span class="muted" style="font-size:13px">Colour</span>
+              <input type="range" class="huebar" id="roomHue" min="0" max="359" value="280"></label></div>
+        </div>
+      </section>
+
+      <section class="card" style="margin-top:14px" id="tuyaCard">
         <h2>Import from Tuya</h2>
         <div class="twocol">
           <div>
@@ -496,13 +542,17 @@
             <button class="switch" id="setSafe" aria-pressed="false" aria-label="Safe mode"></button></div>
           <div class="toggle"><div class="t">Record every set<small>Saved in the recordings folder</small></div>
             <button class="switch" id="setRecord" aria-pressed="false" aria-label="Record every set"></button></div>
+          <label class="field"><span>Lamps after a show</span><div class="seg" id="afterShow">
+            <button data-v="warm">Warm light</button><button data-v="off">Off</button></div></label>
         </section>
         <section class="card span2">
           <h2>About</h2>
           <div class="kv" style="margin-top:0"><span>Version</span><b>__VERSION__</b>
             <span>Folder</span><span><code id="folder"></code></span>
             <span>Phone remote</span><span><code id="phoneUrl2"></code></span></div>
-          <div class="row" style="margin-top:12px"><button id="openFolder">Open program folder</button></div>
+          <div class="row" style="margin-top:12px"><button id="openFolder">Open program folder</button>
+            <button id="shortcut">Create desktop shortcut</button>
+            <span class="hint">The shortcut starts the program with its console window minimized.</span></div>
         </section>
       </div>
     </section>
@@ -529,6 +579,49 @@
       <div class="row" style="margin-top:16px"><button class="primary" id="calSave">Save</button>
         <button class="ghost" id="calCancel2">Cancel</button></div>
     </div>
+  </div>
+</div>
+
+<!-- add a lamp -->
+<div class="overlay" id="add" hidden>
+  <div class="dialog wide">
+    <h2>Add lamp</h2>
+    <p class="hint">Switch the lamp on first. It must be in the Smart Life app and on the same network as this PC.</p>
+    <h3>Found on your network</h3>
+    <div class="row" style="margin-top:8px"><button class="mini" id="findGo">Search again</button>
+      <span class="hint" id="findText" style="margin:0"></span></div>
+    <div class="progress indet" id="findProg" hidden><div></div></div>
+    <div class="found" id="findRows"></div>
+    <h3>Details</h3>
+    <div class="formgrid">
+      <label class="field"><span>Name</span><input type="text" id="newName" maxlength="60" autocomplete="off"
+        placeholder="For example: Left"></label>
+      <label class="field"><span>Device ID</span><input type="text" id="newId" autocomplete="off" spellcheck="false"></label>
+      <label class="field"><span>Local key (16 characters)</span><input type="text" id="newKey" autocomplete="off"
+        spellcheck="false"></label>
+      <label class="field"><span>IP address</span><input type="text" id="newIp" autocomplete="off" spellcheck="false"
+        placeholder="Empty: search for it"></label>
+      <label class="field"><span>Protocol version</span><select id="newVer"><option value="">Detect automatically</option>
+        <option>3.1</option><option>3.3</option><option>3.4</option><option>3.5</option></select></label>
+    </div>
+    <p class="hint" style="margin-top:12px">Don't have the local key? Only the Tuya cloud knows it.
+      <a href="#lamps" id="addToImport">Import from Tuya</a> gets the keys of all your lamps at once.</p>
+    <div class="progress indet" id="addProg" hidden><div></div></div>
+    <div class="hint" id="addText"></div>
+    <div class="err" id="addErr" hidden></div>
+    <div class="row" style="margin-top:16px"><button class="primary" id="addGo">Add lamp</button>
+      <button id="addForce" hidden>Add anyway</button>
+      <button class="ghost" id="addClose" style="margin-left:auto">Close</button></div>
+  </div>
+</div>
+
+<!-- remove a lamp -->
+<div class="overlay" id="rem" hidden>
+  <div class="dialog">
+    <h2>Remove this lamp?</h2>
+    <p class="hint" id="remText"></p>
+    <div class="row" style="margin-top:16px"><button class="danger" id="remGo">Remove lamp</button>
+      <button class="ghost" id="remCancel">Cancel</button></div>
   </div>
 </div>
 <div class="toast" id="toast"></div>
@@ -660,8 +753,22 @@ function buildStatic() {
   $("gamma").querySelectorAll("button").forEach((b) => b.onclick = () => saveSetting({ gamma: Number(b.dataset.v) }));
   $("setSafe").onclick = () => saveSetting({ safe: $("setSafe").getAttribute("aria-pressed") !== "true" });
   $("setRecord").onclick = () => saveSetting({ record: $("setRecord").getAttribute("aria-pressed") !== "true" });
+  $("afterShow").querySelectorAll("button").forEach((b) => b.onclick = () => saveSetting({ after_show: b.dataset.v }));
+  $("dropNow").onclick = () => takeOver("drop");
+  $("blackout").onclick = () => takeOver("blackout");
   $("tuyaRegion").innerHTML = REGIONS.map(([c, n]) => `<option value="${c}">${esc(n)} Data Center (${c})</option>`).join("");
 }
+function takeOver(what) {
+  if (!S || !S.show.running || !live) { toast("Start the show first."); return; }
+  if (what === "drop") setLive({ drop_now: true }, "Drop!");
+  else setLive({ blackout: $("blackout").getAttribute("aria-pressed") !== "true" }, null);
+}
+document.addEventListener("keydown", (e) => {             // D and B on the Show page, not while typing
+  if (e.repeat || e.ctrlKey || e.altKey || e.metaKey || $("page-show").hidden || !S || !S.show.running) return;
+  if (/^(INPUT|SELECT|TEXTAREA)$/.test((e.target.tagName || "")) && e.target.type !== "range" && e.target.type !== "checkbox") return;
+  if (e.key === "d" || e.key === "D") takeOver("drop");
+  if (e.key === "b" || e.key === "B") takeOver("blackout");
+});
 async function saveSetting(d) { const j = await act("/api/settings", d, "Saved"); if (j) poll(); }
 
 // ---------------------------------------------------------------- show
@@ -690,7 +797,7 @@ function renderStage(lamps, liveMode) {
   const st = $("stage");
   if (!lamps.length) {
     lampCount = -1;
-    st.innerHTML = `<div class="empty">No lamps yet.<br>Import them on the <a href="#lamps" id="toLamps">Lamps</a> page, or
+    st.innerHTML = `<div class="empty">No lamps yet.<br>Add them on the <a href="#lamps" id="toLamps">Lamps</a> page, or
       select <b>Preview without lamps</b> to try the show on screen.</div>`;
     const a = $("toLamps"); if (a) a.onclick = (e) => { e.preventDefault(); showPage("lamps"); };
     return;
@@ -738,6 +845,9 @@ function renderControls(st, dp) {
   $("lat").textContent = st.latency_ms != null ? Math.round(st.latency_ms) : "--";
   $("calib").setAttribute("aria-pressed", String(!!st.calibrate));
   $("pause").setAttribute("aria-pressed", String(!!st.pause));
+  $("blackout").setAttribute("aria-pressed", String(!!st.blackout));
+  const canTakeOver = S.show.running && !st.pause && !st.calibrate;
+  $("dropNow").disabled = !canTakeOver; $("blackout").disabled = !canTakeOver && !st.blackout;
   setPressed($("style"), st.style || "mix");
   setPressed($("themes"), st.theme || "auto");
   if (document.activeElement !== $("maxb") && st.max_brightness != null) {
@@ -769,7 +879,7 @@ function renderShow() {
   $("nowIdle").hidden = sh.running; $("nowLive").hidden = !sh.running;
   if (!sh.running) {
     renderStage(enabled.map((l) => ({ name: l.name })), false);
-    renderControls(Object.assign({ calibrate: false, pause: false }, S.settings));
+    renderControls(Object.assign({ calibrate: false, pause: false, blackout: false }, S.settings));
   }
   const ns = $("navStatus");
   ns.className = "status " + (sh.running ? "live" : (S.job && S.job.state === "running") ? "busy" : "");
@@ -812,12 +922,14 @@ function renderLampsPage() {
         <button class="switch" aria-pressed="${l.enabled}" data-k="enabled" aria-label="Enabled"></button>
         <button class="mini" data-act="light">Identify</button>
         <span class="arrows"><button class="mini" data-act="up" ${i === 0 ? "disabled" : ""} aria-label="move left">▲</button>
-          <button class="mini" data-act="down" ${i === lamps.length - 1 ? "disabled" : ""} aria-label="move right">▼</button></span>`;
+          <button class="mini" data-act="down" ${i === lamps.length - 1 ? "disabled" : ""} aria-label="move right">▼</button></span>
+        <button class="mini ghost" data-act="remove">Remove</button>`;
       r.querySelectorAll("input").forEach((inp) => inp.oninput = () => {
         const k = inp.dataset.k; l[k] = k === "delay_ms" ? Math.max(0, Math.min(500, Number(inp.value) || 0)) : inp.value;
         updateDirty(); });
       r.querySelector("[data-k=enabled]").onclick = () => { l.enabled = !l.enabled; renderLampsPage(); };
       r.querySelector("[data-act=light]").onclick = () => identify(l.id);
+      r.querySelector("[data-act=remove]").onclick = () => askRemove(l);
       r.querySelector("[data-act=up]").onclick = () => { lamps.splice(i - 1, 0, lamps.splice(i, 1)[0]); renderLampsPage(); };
       r.querySelector("[data-act=down]").onclick = () => { lamps.splice(i + 1, 0, lamps.splice(i, 1)[0]); renderLampsPage(); };
       rows.appendChild(r);
@@ -830,7 +942,11 @@ function renderLampsPage() {
     : `"${lit.name}" is lit white. The other lamps are off.`;
   updateDirty();
   const showOn = S.show.running || S.show.starting;
-  ["calStart", "lampsTest"].forEach((id) => $(id).disabled = showOn || lamps.length === 0);
+  ["calStart", "lampsTest", "ipFind"].forEach((id) => $(id).disabled = showOn || lamps.length === 0);
+  ["addLamp", "emptyAdd"].forEach((id) => $(id).disabled = showOn);
+  $("roomCard").hidden = !S.lamps.some((l) => l.enabled && l.ip && l.has_key);
+  $("roomMode").querySelectorAll("button").forEach((b) => b.disabled = showOn);
+  ["roomBright", "roomWarm", "roomHue"].forEach((id) => $(id).disabled = showOn);
   const acc = S.tuya && S.tuya.access_id;
   $("tuyaSaved").textContent = acc ? "The secret of the last import is saved." : "";
   $("tuyaSecret").placeholder = acc ? "Leave empty to use the saved secret" : "";
@@ -854,12 +970,102 @@ $("lampsSave").onclick = async () => {
 $("lampsTest").onclick = () => startJob("test", {});
 $("tuyaGo").onclick = () => startJob("tuya", { access_id: $("tuyaId").value.trim(), access_secret: $("tuyaSecret").value.trim(), region: $("tuyaRegion").value });
 
+// ---- add, remove and find lamps
+let findFor = "";                                 // who asked for the running search: "dialog" or "ip"
+async function startFind(who) {
+  findFor = who;
+  const j = await act("/api/job/find", {});
+  if (j) { delete jobSig.find; poll(); }
+  return j;
+}
+function openAdd() {
+  if (lampsDirty()) { toast("Save your changes first."); return; }
+  ["newName", "newId", "newKey", "newIp", "newVer"].forEach((id) => $(id).value = "");
+  $("addErr").hidden = $("addForce").hidden = true; $("addText").textContent = "";
+  $("add").hidden = false;
+  const last = S.jobs && S.jobs.find;
+  if (last && last.state === "done") renderFound(last); else { $("findRows").innerHTML = ""; $("findText").textContent = ""; }
+  startFind("dialog");
+}
+function toImport() { $("add").hidden = true; $("tuyaCard").scrollIntoView({ behavior: "smooth" }); $("tuyaId").focus({ preventScroll: true }); }
+$("addLamp").onclick = $("emptyAdd").onclick = openAdd;
+$("emptyImport").onclick = toImport;
+$("addToImport").onclick = (e) => { e.preventDefault(); toImport(); };
+$("findGo").onclick = () => startFind("dialog");
+$("addClose").onclick = () => { $("add").hidden = true; };
+$("ipFind").onclick = () => { if (lampsDirty()) { toast("Save your changes first."); return; } startFind("ip"); };
+function renderFound(job) {
+  const rows = (job.result && job.result.found) || [], have = new Set(S.lamps.map((l) => l.id));
+  const fresh = rows.filter((r) => !have.has(r.id) && r.light !== false);
+  $("findText").textContent = fresh.length ? `${plural(fresh.length, "new device")}`
+    : rows.length ? "All lamps found are in your list already." : "No Tuya devices answered. Are the lamps switched on, and is this network Private in Windows?";
+  $("findRows").innerHTML = rows.map((r, i) => {
+    const added = have.has(r.id), other = !added && r.light === false;
+    const btn = added || other ? `<span class="muted" style="font-size:13px">${added ? "In your list" : "Not a lamp"}</span>`
+      : `<button class="mini ${r.has_key ? "primary" : ""}" data-f="${i}">${r.has_key ? "Add" : "Enter key"}</button>`;
+    return `<div class="frow"><div><b>${esc(r.name || "New device")}</b><small>${esc(r.ip)} · ID ${esc(r.id)}${!added && !other && !r.has_key ? " · needs its local key" : ""}</small></div>${btn}</div>`;
+  }).join("");
+  $("findRows").querySelectorAll("[data-f]").forEach((b) => b.onclick = () => {
+    const r = rows[Number(b.dataset.f)];
+    $("newName").value = r.name || ""; $("newId").value = r.id; $("newIp").value = r.ip; $("newKey").value = "";
+    $("newVer").value = [...$("newVer").options].some((o) => o.value === r.version) ? r.version : "";
+    if (r.has_key) addLamp(false); else $("newKey").focus();
+  });
+}
+async function addLamp(force) {
+  $("addErr").hidden = $("addForce").hidden = true;
+  const j = await api("/api/job/add", { name: $("newName").value, id: $("newId").value, key: $("newKey").value, ip: $("newIp").value,
+    version: $("newVer").value, force }).catch((e) => { $("addErr").textContent = e.message; $("addErr").hidden = false; });
+  if (j) { delete jobSig.add; poll(); }
+}
+$("addGo").onclick = () => addLamp(false);
+$("addForce").onclick = () => addLamp(true);
+let removing = null;
+function askRemove(l) {
+  if (lampsDirty()) { toast("Save your changes first."); return; }
+  if (S.show.running || S.show.starting) { toast("Stop the show first."); return; }
+  removing = l;
+  $("remText").textContent = `"${l.name}" disappears from the list in this program, with its key. It stays in the Smart Life app, ` +
+    `and you can add it here again. To leave a lamp out of the show for a while, switch off Enabled instead.`;
+  $("rem").hidden = false;
+}
+$("remCancel").onclick = () => { $("rem").hidden = true; };
+$("remGo").onclick = async () => {
+  const j = await act("/api/lamps/remove", { id: removing.id }, "Lamp removed");
+  $("rem").hidden = true;
+  if (j) { editLamps = null; await poll(); renderLampsPage(); }
+};
+
+// ---- plain light, without a show
+let roomMode = "", roomBusy = false, roomAgain = false;
+function showRoom() {
+  setPressed($("roomMode"), roomMode);
+  $("roomBrightV").textContent = $("roomBright").value + "%";
+  $("roomWarmRow").hidden = roomMode === "colour"; $("roomHueRow").hidden = roomMode !== "colour";
+}
+async function sendRoom() {                       // one command at a time; the last position of a slider wins
+  if (roomBusy) { roomAgain = true; return; }
+  roomBusy = true;
+  do {
+    roomAgain = false;
+    const j = await act("/api/lamps/light", { mode: roomMode, brightness: Number($("roomBright").value) / 100,
+      warmth: Number($("roomWarm").value) / 100, hue: Number($("roomHue").value) });
+    if (j && j.failed.length) toast(`Not reachable: ${j.failed.join(", ")}`);
+    if (!j) break;
+  } while (roomAgain);
+  roomBusy = false;
+}
+$("roomMode").querySelectorAll("button").forEach((b) => b.onclick = () => { roomMode = b.dataset.v; showRoom(); sendRoom(); });
+["roomBright", "roomWarm", "roomHue"].forEach((id) => $(id).oninput = () => {
+  if (!roomMode || roomMode === "off") roomMode = "white";
+  showRoom(); clearTimeout(sendRoom._t); sendRoom._t = setTimeout(sendRoom, 120); });
+
 // ---- calibration: which lamp is where?
 let cal = null;
 $("calStart").onclick = async () => {
   if (lampsDirty()) { toast("Save your changes first."); return; }
   const lamps = S.lamps.filter((l) => l.ip && l.has_key);
-  if (!lamps.length) { toast("No lamp has an IP address and key yet. Import your lamps from Tuya first."); return; }
+  if (!lamps.length) { toast("No lamp has an IP address and key yet. Add your lamps first."); return; }
   cal = { lamps, i: 0, places: new Array(lamps.length).fill(null) };
   $("cal").hidden = false; $("calAsk").hidden = false; $("calDone").hidden = true;
   calStep();
@@ -926,6 +1132,33 @@ function renderJob(job) {
     $("tuyaErr").hidden = !job.error; $("tuyaErr").textContent = job.error || "";
     $("tuyaGo").disabled = running;
     if (job.state === "done") { editLamps = null; $("tuyaSecret").value = ""; }
+  } else if (job.kind === "find") {
+    const inDialog = findFor === "dialog";
+    $("findProg").hidden = !running || !inDialog; $("ipProg").hidden = !running || inDialog;
+    $("findGo").disabled = running; $("ipFind").disabled = running;
+    $("ipResult").hidden = $("ipErr").hidden = true;
+    if (running) { $("findText").textContent = "Searching, about 20 seconds…"; return; }
+    if (job.state === "done") { editLamps = null; renderFound(job); } else $("findText").textContent = job.error;
+    if (findFor !== "ip") return;
+    $("ipErr").hidden = !job.error; $("ipErr").textContent = job.error || "";
+    if (job.result) {
+      const u = job.result.updated.map((x) => `${x.name}: ${x.old || "no address"} → ${x.new}`), m = job.result.missing;
+      $("ipResult").hidden = false;
+      $("ipResult").textContent = (u.length ? `Updated: ${u.join(", ")}.` : "No addresses changed.") +
+        (m.length ? ` Not found: ${m.join(", ")}. Are these lamps switched on?` : " All lamps were found.");
+    }
+  } else if (job.kind === "add") {
+    $("addProg").hidden = !running; $("addGo").disabled = running;
+    $("addText").textContent = running ? (job.lines[job.lines.length - 1] || "Connecting…") : "";
+    $("addErr").hidden = !job.error; $("addErr").textContent = job.error || "";
+    $("addForce").hidden = running || !job.error;
+    if (job.state === "done" && job.result) {
+      editLamps = null;
+      $("addText").textContent = `${job.result.name} is added${job.result.connected ? " and responds" : ", but was not reachable"}. ` +
+        "Add another lamp, or close this window and click Set positions.";
+      ["newName", "newId", "newKey", "newIp", "newVer"].forEach((id) => $(id).value = "");
+      if (S.jobs.find && S.jobs.find.result) renderFound(S.jobs.find);
+    }
   } else if (job.kind === "check") {
     $("checkProg").hidden = !running; $("checkGo").disabled = running;
     $("checkOut").innerHTML = job.result ? checkHtml(job.result) : running ? `<div class="joblog">${esc(job.lines.join("\n"))}</div>` :
@@ -991,6 +1224,7 @@ $("pathGo").onclick = () => { const p = $("pathIn").value.trim(); if (p) startJo
 $("pathIn").onkeydown = (e) => { if (e.key === "Enter") $("pathGo").click(); };
 $("openRecFolder").onclick = () => act("/api/open", { what: "recordings" });
 $("openFolder").onclick = () => act("/api/open", { what: "folder" });
+$("shortcut").onclick = () => act("/api/shortcut", {}, "Shortcut created on your desktop");
 async function loadRecordings() {
   const j = await act("/api/recordings");
   if (!j) return;
@@ -1029,6 +1263,7 @@ function renderSettings() {
   setPressed($("gamma"), (st.gamma || 1) >= 1.5 ? "2" : "1");
   $("setSafe").setAttribute("aria-pressed", String(!!st.safe));
   $("setRecord").setAttribute("aria-pressed", String(!!st.record));
+  setPressed($("afterShow"), st.after_show || "warm");
   if (!$("optSafe").dataset.init) { $("optSafe").checked = !!st.safe; $("optRecord").checked = !!st.record; $("optSafe").dataset.init = "1"; }
 }
 

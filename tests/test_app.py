@@ -1,5 +1,6 @@
 """The app (the window with buttons): its web server, the lamp list, calibration, the show and the jobs."""
 import json
+import os
 import socket
 import threading
 import time
@@ -10,6 +11,7 @@ import urllib.request
 import pytest
 
 import synth
+from fake_lamp import FakeLamp
 from lscdj import app as appmod
 from lscdj import runtime
 from lscdj.app import App, _is_local, position_names, update_lamps
@@ -234,6 +236,93 @@ def test_light_up_needs_ip_and_key(web, in_tmp):
     lamps_file(in_tmp, [{"name": "new lamp", "id": "id-n", "key": "k" * 16, "ip": ""}])
     code, j = post(web, "/api/lamps/identify", {"id": "id-n"})
     assert code == 409 and "IP address" in j["error"]
+
+
+def test_add_find_and_remove_lamps(web, in_tmp, monkeypatch):
+    lid, key = "bf11aa22bb33cc44dd5a", "k1K1k1K1k1K1k1K1"
+    monkeypatch.setattr(appmod.tuya, "scan_network", lambda out=print, want=None: {lid: {"ip": "127.0.0.41",
+                                                                                         "version": "3.3"}})
+    assert post(web, "/api/job/find", {})[0] == 200
+    job = wait_job(web)
+    assert job["state"] == "done" and job["result"]["found"][0]["id"] == lid and not job["result"]["found"][0]["has_key"]
+    code, j = post(web, "/api/job/add", {"id": lid, "key": "too short"})
+    assert code == 400 and "16 characters" in j["error"]
+    assert post(web, "/api/job/add", {"id": lid, "key": key, "ip": "1.2.3"})[0] == 400
+    assert post(web, "/api/job/add", {"id": lid, "key": key, "ip": "127.0.0.49"})[0] == 200
+    job = wait_job(web)
+    assert job["state"] == "error" and "does not respond" in job["error"]
+    with FakeLamp("127.0.0.41", lid, key):
+        assert post(web, "/api/job/add", {"id": lid, "key": key, "name": "Left"})[0] == 200
+        job = wait_job(web)
+        assert job["state"] == "done", job["error"]
+    s = state(web)
+    assert [(l["name"], l["ip"], l["has_key"]) for l in s["lamps"]] == [("Left", "127.0.0.41", True)]
+    assert key not in json.dumps(s)
+    assert post(web, "/api/lamps/remove", {"id": "other"})[0] == 400
+    assert post(web, "/api/lamps/remove", {"id": lid}) == (200, {"ok": True, "lamps": []})
+    assert read_lamps(in_tmp) == []
+
+
+def test_light_without_a_show(web, in_tmp):
+    assert post(web, "/api/lamps/light", {"mode": "off"})[0] == 409                     # no lamps yet
+    lamps_file(in_tmp, [{"name": "A", "id": "id-a", "key": KEY_A, "ip": "127.0.0.42", "version": "3.3"},
+                        {"name": "B", "id": "id-b", "key": KEY_B, "ip": "127.0.0.48", "version": "3.3"},
+                        {"name": "C", "id": "id-c", "key": KEY_C, "ip": "127.0.0.47", "enabled": False}])
+    with FakeLamp("127.0.0.42", "id-a", KEY_A) as lamp:
+        code, j = post(web, "/api/lamps/light", {"mode": "white", "brightness": 0.5, "warmth": 1})
+        assert code == 200 and j["failed"] == ["B"]                                    # not there; C is switched off
+        assert lamp.log[-1] == {"20": True, "21": "white", "22": 500, "23": 0}
+        post(web, "/api/lamps/light", {"mode": "off"})
+        assert lamp.dps["20"] is False
+    for bad in ({}, {"mode": "disco"}, {"mode": "white", "brightness": 2}, {"mode": "colour", "hue": "red"}):
+        assert post(web, "/api/lamps/light", bad)[0] == 400
+
+
+@pytest.mark.parametrize("after", ["warm", "off"])
+def test_lamps_after_a_show(web, in_tmp, after):
+    """A show with a real connection to a (pretend) lamp; taking over with Blackout and Drop now."""
+    lamps_file(in_tmp, [{"name": "A", "id": "id-a", "key": KEY_A, "ip": "127.0.0.43", "version": "3.3"}])
+    assert post(web, "/api/settings", {"after_show": after})[0] == 200
+    assert post(web, "/api/settings", {"after_show": "party"})[0] == 400
+    x, _ = synth.groove_track(128.0, bars=8)
+    synth.write_wav("set.wav", x)
+    with FakeLamp("127.0.0.43", "id-a", KEY_A) as lamp:
+        assert post(web, "/api/show/start", {"file": str(in_tmp / "set.wav")})[0] == 200
+
+        def snap_until(ok, timeout=10):
+            end, ver = time.monotonic() + timeout, 0
+            while time.monotonic() < end:
+                ver, data = web.wait_snapshot(ver, 1.0)
+                s = json.loads(data)
+                if s.get("lamps") and ok(s):
+                    return s
+            raise AssertionError("did not happen")
+        snap_until(lambda s: s["lamps"][0]["ok"])
+        assert post(web, "/api/lamps/light", {"mode": "off"})[0] == 409                  # stop the show first
+        assert post(web, "/api/job/find", {})[0] == 409
+        assert post(web, "/api/set", {"blackout": True})[1]["applied"] == "live"
+        snap_until(lambda s: s["settings"]["blackout"] and s["lamps"][0]["v"] == 0)
+        post(web, "/api/set", {"drop_now": True})
+        s = snap_until(lambda s: s["mode"] == "drop")
+        assert not s["settings"]["blackout"] and s["lamps"][0]["v"] > 0.8
+        assert any(e["kind"] == "drop" and "Drop now" in e["text"] for e in s["events"])
+        assert post(web, "/api/show/stop", {})[0] == 200
+        web.show.thread.join(8)
+        assert lamp.dps["20"] is (after == "warm")
+        assert ("24" in lamp.log[-1]) is (after == "warm")
+
+
+def test_icon_and_shortcut(web, tmp_path):
+    code, icon = get(web, "/favicon.ico")
+    assert code == 200 and icon[:4] == b"\0\0\1\0"
+    if os.name != "nt":
+        assert post(web, "/api/shortcut", {})[0] == 409
+        return
+    folder = tmp_path / "Desktop & more"
+    folder.mkdir()
+    assert appmod.create_shortcut(str(folder))
+    link = (folder / "LSC DJ Sync.lnk").read_bytes()
+    assert "start.bat".encode("utf-16-le") in link or b"start.bat" in link
 
 
 # ---------------------------------------------------------------- the show

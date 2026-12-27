@@ -109,3 +109,40 @@ def test_flash_limiter_unit():
             flashes += 1
         prev = out
     assert flashes <= 4 * 3                    # 4 seconds, at most 3 per second
+
+
+def _play(eng, x, commands):
+    """Run a track through the engine; commands = {second: dict}. Returns [(t, mode, colours, urgent, ev)]."""
+    out, todo = [], sorted(commands.items())
+    for k in range(1, len(x) // BLOCK):
+        now = k * BLOCK / SR
+        while todo and now >= todo[0][0]:
+            eng.apply(todo.pop(0)[1], now)
+        ev, col = eng.step(x[(k - 1) * BLOCK:k * BLOCK], now)
+        out.append((now, eng.show.mode, col, eng.show.urgent, ev))
+    return out
+
+
+def test_drop_now_and_blackout():
+    x, _ = synth.groove_track(126.0, bars=10)
+    eng = Engine(SR, BLOCK, 3, 0, now=0.0, log_events=False)
+    fr = _play(eng, x, {12.0: {"blackout": True}, 14.0: {"drop_now": True}, 17.0: {"drop_now": True}})
+    dark = [f for f in fr if 12.02 < f[0] < 14.0]
+    assert dark and all(c[2] == 0.0 for f in dark for c in f[2])
+    assert next(f for f in fr if f[0] >= 12.0)[3]                       # sent at once
+    hit = [f for f in fr if 14.0 <= f[0] < 14.3]
+    assert hit[0][1] == "drop" and max(c[2] for f in hit for c in f[2]) > 0.95 and not eng.blackout
+    drops = [e for e in eng.events if e["kind"] == "drop"]
+    assert [round(e["t"]) for e in drops] == [14, 17] and all("Drop now" in e["text"] for e in drops)
+    # the beat keeps its place: still one light moment per beat after a manual drop
+    ticks = np.array([f[0] for f in fr if f[4]["tick"] and f[0] > 14.3 and f[0] < 16.9])
+    assert np.allclose(np.diff(ticks), 60 / 126.0, atol=0.03)
+    assert not any("drop_now" in e["text"] for e in eng.events)
+
+
+def test_drop_now_without_a_beat_changes_no_tempo():
+    eng = Engine(SR, BLOCK, 3, 0, now=0.0, log_events=False)
+    t = np.arange(SR * 18) / SR
+    pad = (0.1 * np.sin(2 * np.pi * 440 * t) + 0.1 * np.sin(2 * np.pi * 554 * t)).astype(np.float32)      # no kicks
+    fr = _play(eng, pad, {3.0: {"drop_now": True}})
+    assert any(f[1] == "drop" for f in fr) and fr[-1][1] != "drop" and eng.an.bpm == 0.0

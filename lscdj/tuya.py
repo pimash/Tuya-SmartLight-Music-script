@@ -3,6 +3,8 @@
 The cloud is only used once, to fetch the secret local key of every lamp (the same as tinytuya's wizard).
 The show itself never uses the cloud.
 """
+import threading
+
 from .settings import _read_json, _write_json
 
 DEVICES = "devices.json"          # tinytuya's device list (with the local keys)
@@ -69,8 +71,8 @@ def fetch_devices(api_key=None, api_secret=None, region=None, out=print):
     try:
         import tinytuya
     except ImportError:
-        raise TuyaError("The 'tinytuya' package is missing. Double-click install.bat "
-                        "(or run: pip install -r requirements.txt).") from None
+        raise TuyaError("The 'tinytuya' package is missing. Close LSC DJ Sync and start it again: it "
+                        "installs what is missing.") from None
     saved = _read_json(TINYTUYA_CONFIG, {}) or {}
     api_key = (api_key or "").strip() or saved.get("apiKey", "")
     api_secret = (api_secret or "").strip() or saved.get("apiSecret", "")
@@ -108,14 +110,29 @@ def fetch_devices(api_key=None, api_secret=None, region=None, out=print):
     return devs
 
 
-def scan_network(out=print):
-    """Find Tuya devices on the network: {device id: {"ip", "version", ...}} (takes about 20 s)."""
+_scan_lock = threading.Lock()          # one search at a time: it listens on fixed network ports
+
+
+def scan_network(out=print, want=None):
+    """Find Tuya devices on the network: {device id: {"ip", "version", ...}} (takes about 20 s).
+
+    Lamps announce themselves every few seconds, and answer a broadcast. No connection is made to them, so a
+    running show is not disturbed. With `want` (device ids) it stops as soon as those are found.
+    """
     import tinytuya
     out("Searching the network for your lamps (about 20 seconds)...")
-    try:
-        found = tinytuya.deviceScan(verbose=False, byID=True)
-    except TypeError:                           # older tinytuya
-        found = {v.get("gwId"): v for v in tinytuya.deviceScan(False).values()}
+    with _scan_lock:
+        try:
+            if want:
+                from tinytuya import scanner
+                found = scanner.devices(verbose=False, poll=False, byID=True, wantids=list(want))
+            else:
+                found = tinytuya.deviceScan(verbose=False, poll=False, byID=True)
+        except (TypeError, ImportError):        # older tinytuya
+            found = {v.get("gwId"): v for v in tinytuya.deviceScan(False).values()}
+        except OSError as e:
+            raise TuyaError(f"The network can't be searched now ({e}). Is another program searching for Tuya "
+                            "devices? Close it, or enter the IP address yourself.") from None
     found = {k: v for k, v in (found or {}).items() if k}
     out(f"{len(found)} Tuya device(s) answered on the network.")
     return found

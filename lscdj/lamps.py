@@ -35,6 +35,67 @@ def hsv_close(a, b):
     return dh < 3 and abs(a[1] - b[1]) < 0.03 and abs(a[2] - b[2]) < 0.03
 
 
+def _light_values(scheme, light):
+    """The data points for plain light (no show): {"mode": "off" / "white" / "colour", "brightness": 0-1,
+    "warmth": 0-1 (1 = warm), "hue": 0-360}. Scheme B = current lamps (DP 20-24), A = older ones (DP 1-5)."""
+    mode = light["mode"]
+    v = clip(float(light.get("brightness", 1.0)))
+    if mode == "off":
+        return {"20": False} if scheme == "B" else {"1": False}
+    cold = 1.0 - clip(float(light.get("warmth", 1.0)))
+    H = int(light.get("hue", 0)) % 360
+    if scheme == "B":
+        if mode == "white":
+            return {"20": True, "21": "white", "22": max(10, int(1000 * v)), "23": int(1000 * cold)}
+        return {"20": True, "21": "colour", "24": f"{H:04x}{1000:04x}{max(10, int(1000 * v)):04x}"}
+    if mode == "white":
+        return {"1": True, "2": "white", "3": max(25, int(255 * v)), "4": int(255 * cold)}
+    vv = max(0.04, v)
+    r, g, b = colorsys.hsv_to_rgb(H / 360, 1.0, vv)
+    return {"1": True, "2": "colour",
+            "5": f"{int(r * 255):02x}{int(g * 255):02x}{int(b * 255):02x}0{H:03x}ff{int(vv * 255):02x}"}
+
+
+def set_light(lamps, light, timeout=6.0):
+    """Plain light on all `lamps` at once, outside a show (off, white or one colour).
+
+    Connects, sends one command and lets go of the lamp again. Returns {lamp id: error text, "" = OK}.
+    """
+    import tinytuya
+    result = {l["id"]: "no answer" for l in lamps}
+
+    def one(l):
+        d = None
+        try:
+            d = tinytuya.Device(l["id"], address=l["ip"], local_key=l["key"], version=float(l.get("version") or 3.3))
+            d.set_socketPersistent(True)
+            d.set_socketTimeout(1.5)
+            d.set_socketRetryLimit(1)
+            st = d.status()
+            if not isinstance(st, dict) or "Error" in st:
+                raise RuntimeError(st.get("Error") if isinstance(st, dict) else "no answer")
+            dps = st.get("dps", {})
+            r = d.set_multiple_values(_light_values("A" if "1" in dps and "20" not in dps else "B", light))
+            if isinstance(r, dict) and "Error" in r:
+                raise RuntimeError(r["Error"])
+            result[l["id"]] = ""
+        except Exception as e:
+            result[l["id"]] = str(e)[:80] or e.__class__.__name__
+        finally:
+            if d is not None:
+                try:
+                    d.close()
+                except Exception:
+                    pass
+    threads = [threading.Thread(target=one, args=(l,), daemon=True) for l in lamps]
+    for t in threads:
+        t.start()
+    end = time.monotonic() + timeout
+    for t in threads:
+        t.join(max(0.0, end - time.monotonic()))
+    return dict(result)
+
+
 class Bulb(threading.Thread):
     """One thread per lamp; always sends only the newest colour (old frames are dropped).
 
@@ -116,8 +177,10 @@ class Bulb(threading.Thread):
     def connect(self):
         import tinytuya
         c = self.cfg
+        if not c.get("ip"):                 # tinytuya would search the network itself, for every lamp at once
+            raise RuntimeError("no IP address yet")
         ver = float(c.get("version") or 3.3)
-        d = tinytuya.Device(c["id"], address=c.get("ip") or None, local_key=c["key"], version=ver)
+        d = tinytuya.Device(c["id"], address=c["ip"], local_key=c["key"], version=ver)
         d.set_socketPersistent(True)
         d.set_socketTimeout(1.0)
         d.set_socketRetryLimit(1)

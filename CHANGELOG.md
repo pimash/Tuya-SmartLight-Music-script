@@ -1,5 +1,29 @@
 # Changelog
 
+## 2.4.0 (2026-12-27)
+
+**New**
+- **Add lamps in the app**: *Add lamp…* on the Lamps page searches your network and lists every Tuya device it
+  finds. One click adds a lamp whose key is known; for a new lamp the program asks your Tuya account for the key
+  when you saved your Access ID and Secret, or you type the key yourself. The lamp is tried before it is added, so
+  a wrong key shows up right away. **Remove** takes a lamp out of the list.
+- **One file to start**: `start.bat` installs the packages it needs by itself, the first time and after an update.
+  `install.bat`, `check.bat`, `calibrate.bat` and `analyze.bat` are gone, because everything they did is in the
+  app. Without Python on the PC, `start.bat` says what to do and opens the download page.
+- **Create desktop shortcut** on the Settings page, with an icon and the black window minimized.
+- **Lamps with a new IP address are found again**: with *Update IP addresses* on the Lamps page, and by itself
+  during a show when a lamp can't be reached.
+- **Drop now** and **Blackout** in the app (keys `D` and `B`) and on the phone. The show still runs by itself; these
+  are for a drop the program doesn't hear, or a moment you want dark.
+- **Light without a show** on the Lamps page: all lamps off, white (cool to warm) or one colour.
+- **Lamps after a show** on the Settings page: warm light, as before, or off.
+
+**Changed**
+- A lamp without an IP address in the list is reported as such right away. The connection used to search the
+  network by itself and hold up that lamp.
+
+The light show itself is unchanged: without the new buttons it is still identical to 1.0.0, frame by frame.
+
 ## 2.3.0 (2026-12-17)
 
 **New**

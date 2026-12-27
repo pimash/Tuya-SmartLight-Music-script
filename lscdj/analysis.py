@@ -101,7 +101,7 @@ class _Frame:
     """Values of one audio block that are shared between the analysis steps."""
     __slots__ = ("t", "dt", "prev_last_beat", "rms", "spec", "eb", "em", "eh", "fb", "fh", "silent",
                  "long_silence", "beat", "onset", "drop", "gap", "drop_cancel", "tick", "downbeat",
-                 "phrase_start", "section", "kick_return")
+                 "phrase_start", "section", "kick_return", "manual")
 
 
 class Analyzer:
@@ -164,6 +164,7 @@ class Analyzer:
         self.drop_anchor_t = None
         self.last_drop_t = -99.0
         self.drop_undo = None
+        self.force_drop = False    # set by the "Drop now" button: the next block is a drop
         self.cancel_t = -99.0
         self.low_ended = (-99.0, 0.0)
         self.pk_b = self.pk_m = self.pk_h = 1e-9
@@ -802,11 +803,26 @@ class Analyzer:
             if hr[-n(0.08):].mean() < 0.2 * hr.mean():
                 gap = True
 
-        if self.state != "drop" and self.groove_bass and len(self.h_bass) > n(3) and t > 15.0:
+        f.manual = self.force_drop
+        if self.force_drop:
+            self.force_drop = False
+            self._manual_drop(t)
+            drop, gap = True, False
+        elif self.state != "drop" and self.groove_bass and len(self.h_bass) > n(3) and t > 15.0:
             drop = self._detect_drop(f)
             if drop:
                 gap = False
         f.drop, f.gap, f.drop_cancel = drop, gap, drop_cancel
+
+    def _manual_drop(self, t):
+        """The DJ says the drop is now. It is not withdrawn, and the last real kick counts as beat 1 (a finger
+        is a little late); without a recent kick the beat and bar count stay as they are."""
+        self.pending_drop = None
+        self.drop_nback = 0
+        recent = t - self.last_beat < 0.6 * self.beat_period()
+        self.drop_anchor_t = self.last_beat if recent else None
+        self._start_drop(t, "manual", 0.0)
+        self.drop_undo = None
 
     def _detect_drop(self, f):
         """Drop: the bass comes back hard. Three ways:
@@ -918,6 +934,10 @@ class Analyzer:
             return False
         if kind == "return" and t - self.last_buildup < 8.0:
             kind = "buildup"
+        self._start_drop(t, kind, low_len)
+        return True
+
+    def _start_drop(self, t, kind, low_len):
         self.drop_undo = (self.last_drop_t, t - low_len if low_len > 0 else None)
         self.last_drop_t = t
         self.drop_kind = kind
@@ -929,7 +949,6 @@ class Analyzer:
         self.in_buildup = False
         self.last_buildup = -99.0
         self.lowbass_since = None
-        return True
 
     def _update_bars(self, f):
         """Tick (light moment just before the beat), bar and phrase counter, section changes."""
@@ -947,7 +966,7 @@ class Analyzer:
         if self.bass_back and (t - self.last_beat > 0.15 or not self.bpm or self.clock.period is None):
             self.bass_back = False                # only valid right on the kick itself
         if self.bpm and self.clock.period is not None and t - self.last_anchor > 0.6:
-            if drop:
+            if drop and not (f.manual and self.drop_anchor_t is None):
                 self._anchor(self.drop_anchor_t if self.drop_anchor_t else t, self.drop_nback)  # first kick = beat 1
                 self.drop_anchor_t = None
                 self.run_anchored = True
@@ -1046,6 +1065,7 @@ class Analyzer:
             "beat_in_bar": (self.clock.beat_no - self.phase) % 4,
             "section": f.section, "kick_return": f.kick_return,
             "drop_kind": self.drop_kind if f.drop else "", "lowbass_len": self.lowbass_len if f.drop else 0.0,
+            "manual_drop": f.manual,
             "rms": f.rms,
             "tick_eta": (max(0.0, self.clock.next_t - self.lead - t)
                          if (self.clock.period and self.clock.next_t is not None) else None),

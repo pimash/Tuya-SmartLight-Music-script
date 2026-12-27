@@ -68,7 +68,7 @@ def _chain(first, gen):
 def cmd_setup(args):
     from .tuya import build_lamps, scan_network
     if not os.path.exists(args.devices):
-        sys.exit(f"{args.devices} not found. Get your lamps in the app (Lamps page), "
+        sys.exit(f"{args.devices} not found. Add your lamps in the app (Lamps page), "
                  "or run this first: python -m tinytuya wizard")
     with open(args.devices, encoding="utf-8") as f:
         devs = json.load(f)
@@ -169,6 +169,9 @@ def cmd_run(args):
     bulbs = [Bulb(l, dp, args.max_rate, sim=args.sim, gamma=gamma) for l in lamps]
     for b in bulbs:
         b.start()                                           # lamps connect while the audio opens
+    if not args.sim:
+        from .discover import AddressWatcher
+        AddressWatcher(bulbs, threading.Event()).start()    # follows lamps that got a new IP address
 
     log(f"=== start LSC DJ Sync {__version__} ===")
     inp = args.input
