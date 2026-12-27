@@ -15,7 +15,7 @@ from .util import clip, hsv_to_hex, lerp_hue
 PAUSE_COLOUR = (30.0, 0.45, 0.6)     # 'normal light': warm, whitish, calm
 MODE_NAMES = {"ambient": "quiet part", "groove": "groove", "buildup": "buildup", "drop": "drop",
               "silence": "silence", "calibrate": "calibrating"}
-DROP_KIND_NAMES = {"buildup": "after buildup", "return": "bass back after breakdown"}
+DROP_KIND_NAMES = {"buildup": "after buildup", "return": "bass back after breakdown", "manual": "Drop now"}
 MAX_LATENCY_MS = 425.0
 
 
@@ -83,6 +83,8 @@ class Engine:
         self.max_brightness = clip(float(max_brightness), 0.05, 1.0)
         self.pause = False
         self._pause_mix = 0.0
+        self.blackout = False
+        self._was_black = False
         self.limiter = FlashLimiter(n_lamps) if safe else None
         self.events = deque(maxlen=max_events)
         self.log_events = log_events
@@ -121,7 +123,7 @@ class Engine:
     def settings(self):
         return {"latency_ms": self.latency_ms, "style": self.show.style, "theme": self.show.theme,
                 "max_brightness": round(self.max_brightness, 2), "calibrate": bool(self.show.calib),
-                "pause": bool(self.pause)}
+                "pause": bool(self.pause), "blackout": bool(self.blackout)}
 
     def apply(self, cmd, now):
         """Apply a change from the dashboard. Returns what should be saved to settings.json."""
@@ -147,10 +149,17 @@ class Engine:
             self.pause = bool(cmd["pause"])
         if cmd.get("new_colour"):
             self.show.request_scene()
-        if cmd:
-            timing = ("latency_ms", "latency_delta", "latency_half_beat")
-            parts = [f"latency = {self.latency_ms} ms"] if any(k in cmd for k in timing) else []
-            parts += [f"{k} = {v}" for k, v in cmd.items() if k not in timing]
+        if "blackout" in cmd:
+            self.blackout = bool(cmd["blackout"])
+        if cmd.get("drop_now"):                 # the DJ knows best: also ends a blackout
+            self.blackout = False
+            self.an.force_drop = True
+        timing = ("latency_ms", "latency_delta", "latency_half_beat")
+        parts = [f"latency = {self.latency_ms} ms"] if any(k in cmd for k in timing) else []
+        parts += [f"{k} = {v}" for k, v in cmd.items() if k not in timing and k not in ("drop_now", "blackout")]
+        if "blackout" in cmd:
+            parts.append("blackout " + ("on" if self.blackout else "off"))
+        if parts:                                # a manual drop gets its own line (see _track)
             self.note(self.ev["t"] if self.ev else 0.0, "setting", "setting: " + ", ".join(parts))
         return save
 
@@ -176,6 +185,11 @@ class Engine:
             return None
         self.ev = ev
         self.out = self._output(colours, dt)
+        if self.blackout:
+            self.out = [(h, s, 0.0) for h, s, _ in self.out]
+        if self.blackout != self._was_black:
+            self._was_black = self.blackout
+            self.show.urgent = True             # dark (and light again) at once, not at the next free moment
         if self.limiter is not None:
             self.out = self.limiter.apply(self.out, now)
         self._track(ev)
@@ -211,8 +225,8 @@ class Engine:
         mode = sh.mode
         if ev["drop"]:
             kind = DROP_KIND_NAMES.get(ev.get("drop_kind"), ev.get("drop_kind") or "")
-            self.note(t, "drop", f"DROP ({kind}), {ev['bpm']:.1f} BPM, bass was gone for "
-                                 f"{ev.get('lowbass_len', 0):.1f} s, pattern {sh.drop_fx}")
+            gone = "" if ev.get("manual_drop") else f"bass was gone for {ev.get('lowbass_len', 0):.1f} s, "
+            self.note(t, "drop", f"DROP ({kind}), {ev['bpm']:.1f} BPM, {gone}pattern {sh.drop_fx}")
         if mode != self._prev_mode:
             if self._prev_mode is not None:
                 if self.log_events:

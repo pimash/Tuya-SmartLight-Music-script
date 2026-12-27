@@ -63,11 +63,11 @@ def check_lamp(l):
     ip = l.get("ip") or ""
     name = l.get("name") or l.get("id", "lamp")
     if not ip:
-        return name, "bad", "No IP address. Look it up in your router and enter it on the Lamps page."
+        return name, "bad", "No IP address. Click Update IP addresses on the Lamps page, with the lamp switched on."
     ok, ms, err = tcp_reachable(ip)
     if not ok:
         return name, "bad", (f"{ip} does not respond ({err}). Check that the lamp is switched on and on the same "
-                             "network, and that its IP address has not changed.")
+                             "network. Its IP address may have changed: click Update IP addresses on the Lamps page.")
     try:
         import tinytuya
     except ImportError:
@@ -150,15 +150,15 @@ def collect(res, lamps_path=LAMPS, port=None, lamps=True, audio=True):
              f"{platform.python_version()} ({platform.architecture()[0]}) on {platform.system()} {platform.release()}"
              + ("" if py >= (3, 8) else ". Python 3.8 or newer is needed."))
     for mod, need, hint in (("numpy", True, ""), ("tinytuya", True, ""), ("soundcard", True, "live audio"),
-                            ("qrcode", False, "Optional, for the QR code of the phone remote. install.bat "
-                                              "installs it.")):
+                            ("qrcode", False, "Optional, for the QR code of the phone remote. Installed at "
+                                              "the next start when this PC is online.")):
         try:
             m = __import__(mod)
             res.line(mod, "ok", getattr(m, "__version__", getattr(m, "version", "")) or "installed")
         except Exception as e:
             if need:
-                res.line(mod, "bad", f"Not installed ({e.__class__.__name__}). Double-click install.bat "
-                                     "(or run: pip install -r requirements.txt).")
+                res.line(mod, "bad", f"Not installed ({e.__class__.__name__}). Close LSC DJ Sync and start it "
+                                     "again: it installs what is missing.")
             else:
                 res.line(mod, "info", hint)
     res.line("ffmpeg", "info", "Found: MP3, FLAC and M4A files can be analyzed." if shutil.which("ffmpeg")
@@ -178,7 +178,7 @@ def collect(res, lamps_path=LAMPS, port=None, lamps=True, audio=True):
         (OLD_LAMPS if os.path.exists(OLD_LAMPS) else LAMPS)
     enabled = []
     if not os.path.exists(lamp_path):
-        res.line(lamp_path, "bad", "Not found. Import your lamps first: Lamps page in the app, or the setup command.")
+        res.line(lamp_path, "bad", "Not found. Add your lamps first, on the Lamps page of the app.")
     else:
         try:
             with open(lamp_path, encoding="utf-8") as f:

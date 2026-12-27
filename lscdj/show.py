@@ -366,7 +366,7 @@ class Show:
             self._glide_to(now, tgt, GLIDE_DROP)
             self.impact_t = -99.0
             self.pre_drop = None
-        if state != self.prev_state:
+        if state != self.prev_state or ev.get("manual_drop"):     # "Drop now" also works during a drop
             self._enter(state, now, ev)
             self.prev_state = state
         if self.grooving and not self.was_grooving:

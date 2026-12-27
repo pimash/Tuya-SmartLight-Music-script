@@ -18,11 +18,11 @@ import threading
 import time
 from urllib.parse import parse_qs, urlparse
 
-from . import __version__, checks, runtime, tuya
+from . import __version__, checks, discover, runtime, tuya
 from .audio import AudioFileError, AudioSource, windows_audio
 from .dashboard import Dashboard, _make_handler, lan_ips, validate
 from .engine import MAX_LATENCY_MS, PAUSE_COLOUR, Engine
-from .lamps import DP_MODES, Bulb, halt_all
+from .lamps import DP_MODES, Bulb, halt_all, set_light
 from .live import apply_commands
 from .runtime import PreciseTimers, log
 from .settings import (LAMPS, _read_json, _write_json, _write_lock, count_lamps, load_settings, migrate,
@@ -30,12 +30,14 @@ from .settings import (LAMPS, _read_json, _write_json, _write_lock, count_lamps,
 from .show import STYLES, THEMES
 
 WEB_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "web")
+ICON = os.path.join(WEB_DIR, "icon.ico")
 RECORDINGS = "recordings"
 AUDIO_EXT = (".wav", ".mp3", ".flac", ".m4a", ".aif", ".aiff", ".ogg")
 MAX_BODY = 64 * 1024
 IDENTIFY_COLOUR = (0.0, 0.0, 1.0)       # white, full
 DARK = (0.0, 0.0, 0.0)                   # as dark as a lamp goes while it stays on
 IDLE_RELEASE_S = 90.0
+AFTER_SHOW = ("warm", "off")             # what the lamps do when a show stops
 
 
 class Busy(Exception):
@@ -277,6 +279,7 @@ class ShowRunner:
 
     def _show(self, opts, halt):
         bulbs, src, engine, gen = [], None, None, None
+        lamps, after = [], "warm"
         persist = not opts.get("sim") and not opts.get("file")
         dp = "colour"
         try:
@@ -284,18 +287,21 @@ class ShowRunner:
             dp = cfg.get("dp", "colour") if cfg.get("dp") in DP_MODES else "colour"
             lat = min(MAX_LATENCY_MS, max(0.0, float(cfg.get("latency_ms", 100.0))))
             gamma = float(cfg.get("gamma", 1.0))
+            after = "warm" if opts.get("sim") else cfg.get("after_show", "warm")
             if opts.get("sim"):
                 lamps = [{"name": l.get("name") or f"Lamp {i + 1}"} for i, l in
                          enumerate([l for l in read_lamps() if l.get("enabled", True)] or [{}] * 3)]
             else:
                 lamps = [l for l in read_lamps() if l.get("enabled", True)]
                 if not lamps:
-                    raise Busy("No lamps yet. Import your lamps on the Lamps page, "
+                    raise Busy("No lamps yet. Add your lamps on the Lamps page, "
                                "or select 'Preview without lamps' to try the show on screen.")
             bulbs = [Bulb(l, dp, 10.0, sim=bool(opts.get("sim")), gamma=gamma) for l in lamps]
             self.bulbs = bulbs
             for b in bulbs:
                 b.start()
+            if not opts.get("sim"):
+                discover.AddressWatcher(bulbs, halt).start()     # follows lamps that got a new IP address
             rec = None
             if opts.get("record") and not opts.get("file"):
                 os.makedirs(RECORDINGS, exist_ok=True)
@@ -309,7 +315,8 @@ class ShowRunner:
             except StopIteration:
                 raise Busy("No audio received.") from None
             except ImportError:
-                raise Busy("The 'soundcard' package is missing. Double-click install.bat.") from None
+                raise Busy("The 'soundcard' package is missing. Close LSC DJ Sync and start it again: it "
+                           "installs what is missing.") from None
             now = time.monotonic()
             engine = Engine(src.sr, src.block, len(bulbs), lat, safe=bool(opts.get("safe", cfg.get("safe"))),
                             style=cfg.get("style", "mix"), theme=cfg.get("theme", "auto"),
@@ -357,10 +364,15 @@ class ShowRunner:
                 src.halt()
                 src.close()
             if bulbs:
-                for b in bulbs:
-                    b.set_target(PAUSE_COLOUR, urgent=True)     # end in calm warm light
-                time.sleep(0.5)
+                if after != "off":
+                    for b in bulbs:
+                        b.set_target(PAUSE_COLOUR, urgent=True)     # end in calm warm light
+                    time.sleep(0.5)
                 halt_all(bulbs)
+                if after == "off":
+                    failed = [e for e in set_light([b.cfg for b in bulbs if b.cfg.get("ip")], {"mode": "off"}).values() if e]
+                    if failed:
+                        log(f"app: {len(failed)} lamp(s) not switched off after the show: {failed[0]}")
             if engine is not None and persist:
                 save_settings({"latency_ms": engine.latency_ms, "dp": dp, "style": engine.show.style,
                                "theme": engine.show.theme, "max_brightness": round(engine.max_brightness, 2)})
@@ -420,10 +432,12 @@ SETTINGS_FIELDS = {
     "gamma": _num(1.0, 3.0),
     "safe": _bool,
     "record": _bool,
+    "after_show": _choice(AFTER_SHOW),
 }
 LIVE_FIELDS = ("latency_ms", "dp", "style", "theme", "max_brightness")
 SETTING_DEFAULTS = {"input": None, "input_loopback": None, "latency_ms": 100, "dp": "colour", "style": "mix", "theme": "auto",
-                    "max_brightness": 1.0, "gamma": 1.0, "safe": False, "record": False}
+                    "max_brightness": 1.0, "gamma": 1.0, "safe": False, "record": False,
+                    "after_show": "warm"}
 
 
 def validate_settings(d):
@@ -608,6 +622,40 @@ def open_window(url):
     return None
 
 
+# Paths go in through environment variables, so no character in a folder name can break the command.
+_SHORTCUT_PS = """
+$ErrorActionPreference = 'Stop'
+$folder = $env:LSCDJ_LINK_FOLDER
+if (-not $folder) { $folder = [Environment]::GetFolderPath('Desktop') }
+$link = Join-Path $folder 'LSC DJ Sync.lnk'
+$s = (New-Object -ComObject WScript.Shell).CreateShortcut($link)
+$s.TargetPath = Join-Path $env:LSCDJ_ROOT 'start.bat'
+$s.WorkingDirectory = $env:LSCDJ_ROOT
+$s.IconLocation = $env:LSCDJ_ICON
+$s.Description = 'LSC DJ Sync'
+$s.WindowStyle = 7
+$s.Save()
+"""
+
+
+def create_shortcut(folder=None):
+    """Windows: a shortcut to start.bat on the desktop, with the program window minimised. True if it worked."""
+    if os.name != "nt":
+        raise Busy("Shortcuts can only be made on Windows.")
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    env = dict(os.environ, LSCDJ_ROOT=root, LSCDJ_ICON=ICON, LSCDJ_LINK_FOLDER=folder or "")
+    try:
+        r = subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", _SHORTCUT_PS], env=env,
+                           capture_output=True, timeout=30, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    except (OSError, subprocess.TimeoutExpired) as e:
+        log(f"shortcut: {e!r}")
+        raise Busy("The shortcut could not be made.") from None
+    if r.returncode != 0:
+        log("shortcut: " + r.stderr.decode("utf-8", "replace").strip().replace("\n", " | "))
+        raise Busy("The shortcut could not be made. The details are in lsc_dj.log.")
+    return True
+
+
 def qr_svg(text):
     """QR code as SVG (needs the optional 'qrcode' package), else None."""
     try:
@@ -645,6 +693,9 @@ class App(Dashboard):
         self.jobs = Jobs()
         self.ident = Identifier()
         self.quit_event = threading.Event()
+        self.light_lock = threading.Lock()                    # one plain-light command at a time
+        with open(ICON, "rb") as f:
+            self.icon = f.read()
         self._lan = (-1e9, [])                                # (when, IP addresses of this PC)
 
     def _handler(self):
@@ -685,7 +736,8 @@ class App(Dashboard):
         if self.jobs.busy():
             raise Busy(f"Wait until the {_lower_first(self.jobs.job.title)} is done.")
         self.ident.release(calm=False)
-        self.show.start(opts)
+        with self.light_lock:                                 # let the last plain-light command finish
+            self.show.start(opts)
 
     def set_live(self, cmd):
         """A click on the Show page or the phone: to the running show, otherwise into the saved settings."""
@@ -726,6 +778,37 @@ class App(Dashboard):
             _write_json(LAMPS, lamps)
         return public_lamps(lamps)
 
+    def remove_lamp(self, lamp_id):
+        self._need_stopped("remove the lamp")
+        if self.jobs.busy():
+            raise Busy(f"Wait until the {_lower_first(self.jobs.job.title)} is done.")
+        if not isinstance(lamp_id, str):
+            raise ValueError("invalid lamp")
+        self.ident.release()
+        return public_lamps(discover.remove_lamp(lamp_id))
+
+    def room_light(self, body):
+        """Plain light outside a show: off, white or one colour, on all enabled lamps."""
+        light = {"mode": body.get("mode")}
+        if light["mode"] not in ("off", "white", "colour"):
+            raise ValueError("mode must be off, white or colour")
+        for k, hi in (("brightness", 1.0), ("warmth", 1.0), ("hue", 360)):
+            if k in body:
+                try:
+                    light[k] = _num(0, hi)(body[k])
+                except ValueError:
+                    raise ValueError(f"invalid value for {k}") from None
+        self._need_stopped("change the light")
+        if self.jobs.busy():
+            raise Busy(f"Wait until the {_lower_first(self.jobs.job.title)} is done.")
+        lamps = [l for l in read_lamps() if l.get("enabled", True) and l.get("ip") and l.get("key")]
+        if not lamps:
+            raise Busy("No lamps yet. Add your lamps first.")
+        self.ident.release(calm=False)
+        with self.light_lock:
+            res = set_light(lamps, light)
+        return [l.get("name") or l["id"] for l in lamps if res.get(l["id"])]
+
     def identify(self, lamp_id):
         self._need_stopped("identify a lamp")
         if self.jobs.busy():
@@ -735,11 +818,11 @@ class App(Dashboard):
             raise ValueError("unknown lamp")
         usable = [l for l in lamps if l.get("ip") and l.get("key")]
         if not usable:
-            raise Busy("No lamp has an IP address and key yet. Import your lamps from Tuya first.")
+            raise Busy("No lamp has an IP address and key yet. Add your lamps first.")
         if lamp_id is not None and lamp_id not in {l["id"] for l in usable}:
             if not by_id(lamps)[lamp_id].get("key"):
-                raise Busy("This lamp has no key yet. Import your lamps from Tuya again.")
-            raise Busy("This lamp has no IP address yet. Enter it (your router lists it), save, and try again.")
+                raise Busy("This lamp has no key yet. Add it again with its key, or import your lamps from Tuya.")
+            raise Busy("This lamp has no IP address yet. Click Update IP addresses, with the lamp switched on.")
         self.ident.light(usable, lamp_id, load_settings().get("dp", "colour"))
 
     def calibrate_positions(self, places, of, rename):
@@ -776,11 +859,19 @@ class App(Dashboard):
         return placed + [l for l in lamps if l["id"] not in seen_ids]
 
     def start_job(self, kind, body):
-        if kind in ("check", "test", "tuya", "analyze"):
-            self._need_stopped({"check": "run the check", "test": "test the lamps",
-                                "tuya": "get the lamps", "analyze": "analyze (it needs all the computer's power)"}[kind])
-        if kind in ("check", "test", "tuya"):
+        if kind in ("check", "test", "tuya", "find", "add", "analyze"):
+            self._need_stopped({"check": "run the check", "test": "test the lamps", "find": "search for lamps",
+                                "add": "add the lamp", "tuya": "get the lamps", "analyze": "analyze (it needs all the computer's power)"}[kind])
+        new_lamp = discover.clean_lamp(body) if kind == "add" else None
+        if new_lamp and new_lamp["ip"] and not _IP.match(new_lamp["ip"]):
+            raise ValueError(f"'{new_lamp['ip']}' is not an IP address (like 192.168.1.23)")
+        if kind in ("check", "test", "tuya", "find", "add"):
             self.ident.release(calm=False)
+        if kind == "find":
+            return self.jobs.start("find", "Lamp search", lambda job: discover.search(read_lamps, out=job.log))
+        if kind == "add":
+            force = body.get("force") is True
+            return self.jobs.start("add", "New lamp", lambda job: discover.add_lamp(new_lamp, out=job.log, force=force))
         if kind == "check":
             def fn(job):
                 res = checks.Results(out=job.log)
@@ -793,7 +884,7 @@ class App(Dashboard):
         if kind == "test":
             lamps = [l for l in read_lamps() if l.get("enabled", True)]
             if not lamps:
-                raise Busy("No lamps to test. Import your lamps first.")
+                raise Busy("No lamps to test. Add your lamps first.")
 
             def fn(job):
                 return checks.lamp_test(lamps, load_settings().get("dp", "colour"), out=job.log, speed_s=3.0,
@@ -821,7 +912,7 @@ class App(Dashboard):
                 if missing:
                     job.log("No IP address found for: " + ", ".join(missing) + ". Are they switched on? Is your wifi a "
                             "Private network in Windows (on a public one the firewall blocks the search)? "
-                            "You can also type the IP address (your router shows it).")
+                            "Then click Update IP addresses, or type the IP address (your router shows it).")
                 return {"lamps": public_lamps(lamps), "missing_ip": missing}
             return self.jobs.start("tuya", "Lamp import", fn)
         if kind == "analyze":
@@ -913,6 +1004,8 @@ def _make_app_handler(app):
                 return self._send(200, app.live_page, "text/html; charset=utf-8",
                                   {"Content-Security-Policy": "default-src 'self'; style-src 'self' 'unsafe-inline'; "
                                                               "script-src 'self' 'unsafe-inline'; img-src 'self' data:"})
+            if u.path == "/favicon.ico":
+                return self._send(200, app.icon, "image/x-icon")
             if u.path in ("/api/app", "/api/recordings", "/api/inputs", "/api/qr.svg"):
                 if not self._gate(qs):
                     return None
@@ -929,7 +1022,7 @@ def _make_app_handler(app):
                     except ImportError:
                         return self._json(200, {"speaker": "", "inputs": [], "error":
                                                 "The 'soundcard' package is missing, so no sound can be heard. "
-                                                "Close LSC DJ Sync and double-click install.bat."})
+                                                "Close LSC DJ Sync and start it again: it installs what is missing."})
                     except Exception as e:
                         return self._json(200, {"speaker": "", "inputs": [],
                                                 "error": f"Could not list the sound devices: {e}"})
@@ -998,6 +1091,12 @@ def _make_app_handler(app):
             if path == "/api/lamps/release":
                 app.ident.release()
                 return {"ok": True}
+            if path == "/api/lamps/remove":
+                return {"ok": True, "lamps": app.remove_lamp(body.get("id"))}
+            if path == "/api/lamps/light":
+                return {"ok": True, "failed": app.room_light(body)}
+            if path == "/api/shortcut":
+                return {"ok": create_shortcut()}
             if path == "/api/lamps/positions":
                 return {"ok": True, "lamps": app.calibrate_positions(body.get("places"), body.get("of"),
                                                                      bool(body.get("rename")))}
@@ -1074,7 +1173,7 @@ def cmd_app(args):
         pass
     finally:
         print("\nStopping...")
-        app.show.stop()
+        app.show.stop(wait=9.0)                              # "lamps off after the show" needs a moment
         app.jobs.cancel()
         app.ident.release()
         runtime.stop()

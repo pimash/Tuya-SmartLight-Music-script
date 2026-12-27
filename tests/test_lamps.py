@@ -1,7 +1,7 @@
 """Tuya data points sent to the lamps (DP24 colour, DP28 control and music, DP5 for older lamps)."""
 import pytest
 
-from lscdj.lamps import DP_MODES, Bulb, hsv_close
+from lscdj.lamps import DP_MODES, Bulb, _light_values, hsv_close
 
 
 def bulb(dp="colour", scheme="B", gamma=1.0):
@@ -49,3 +49,19 @@ def test_hsv_close_and_status():
     st = bulb().status()
     assert st["ok"] and st["sim"] and st["name"] == "t"
     assert DP_MODES == ("colour", "control", "music")
+
+
+def test_plain_light_values():
+    assert _light_values("B", {"mode": "off"}) == {"20": False} and _light_values("A", {"mode": "off"}) == {"1": False}
+    warm = _light_values("B", {"mode": "white", "brightness": 0.0, "warmth": 1.0})
+    assert warm == {"20": True, "21": "white", "22": 10, "23": 0}                 # never below what a lamp accepts
+    assert _light_values("B", {"mode": "white", "warmth": 0.0})["23"] == 1000
+    assert _light_values("B", {"mode": "colour", "hue": 120, "brightness": 0.5})["24"] == "007803e801f4"
+    old = _light_values("A", {"mode": "white", "brightness": 1.0, "warmth": 0.0})
+    assert old == {"1": True, "2": "white", "3": 255, "4": 255}
+    assert _light_values("A", {"mode": "colour", "hue": 0, "brightness": 1.0})["5"] == "ff00000000ffff"
+
+
+def test_a_lamp_without_an_address_does_not_search_by_itself():
+    with pytest.raises(RuntimeError, match="no IP address"):
+        Bulb({"name": "t", "id": "x", "key": "k", "ip": ""}).connect()
