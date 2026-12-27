@@ -18,7 +18,7 @@ import threading
 import time
 from urllib.parse import parse_qs, urlparse
 
-from . import __version__, checks, discover, runtime, tuya
+from . import __version__, checks, discover, runtime, takeover, tuya
 from .audio import AudioFileError, AudioSource, windows_audio
 from .dashboard import Dashboard, _make_handler, lan_ips, validate
 from .engine import MAX_LATENCY_MS, PAUSE_COLOUR, Engine
@@ -468,9 +468,9 @@ def _wav_seconds(path):
         return None
 
 
-def list_recordings(extra=()):
+def list_recordings(extra=(), more_folders=()):
     seen, out = set(), []
-    folders = [RECORDINGS, "."]
+    folders = [RECORDINGS, ".", *(f for f in more_folders if isinstance(f, str))]
     for folder in folders:
         try:
             names = os.listdir(folder)
@@ -631,21 +631,27 @@ $folder = $env:LSCDJ_LINK_FOLDER
 if (-not $folder) { $folder = [Environment]::GetFolderPath('Desktop') }
 $link = Join-Path $folder 'LSC DJ Sync.lnk'
 $s = (New-Object -ComObject WScript.Shell).CreateShortcut($link)
-$s.TargetPath = Join-Path $env:LSCDJ_ROOT 'start.bat'
-$s.WorkingDirectory = $env:LSCDJ_ROOT
+$s.TargetPath = $env:LSCDJ_TARGET
+$s.WorkingDirectory = Split-Path $env:LSCDJ_TARGET
 $s.IconLocation = $env:LSCDJ_ICON
 $s.Description = 'LSC DJ Sync'
-$s.WindowStyle = 7
+$s.WindowStyle = [int]$env:LSCDJ_STYLE
 $s.Save()
 """
 
 
 def create_shortcut(folder=None):
-    """Windows: a shortcut to start.bat on the desktop, with the program window minimised. True if it worked."""
+    """Windows: a shortcut on the desktop to the installed program, or to start.bat with its black window
+    minimised. True if it worked."""
     if os.name != "nt":
         raise Busy("Shortcuts can only be made on Windows.")
-    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    env = dict(os.environ, LSCDJ_ROOT=root, LSCDJ_ICON=ICON, LSCDJ_LINK_FOLDER=folder or "")
+    if getattr(sys, "frozen", False):
+        target, icon, style = sys.executable, sys.executable + ",0", 1
+    else:
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        target, icon, style = os.path.join(root, "start.bat"), ICON, 7
+    env = dict(os.environ, LSCDJ_TARGET=target, LSCDJ_ICON=icon, LSCDJ_STYLE=str(style),
+               LSCDJ_LINK_FOLDER=folder or "")
     try:
         r = subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", _SHORTCUT_PS], env=env,
                            capture_output=True, timeout=30, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
@@ -699,6 +705,10 @@ class App(Dashboard):
         with open(ICON, "rb") as f:
             self.icon = f.read()
         self._lan = (-1e9, [])                                # (when, IP addresses of this PC)
+        self.installed = False                                # the installed Windows program: see desktop.py
+        self.taken_over = None                                # what was taken over from an earlier version
+        self.show_window = None                               # brings the program window to the front
+        self.choose_folder = None                             # asks for a folder; returns "" when cancelled
 
     def _handler(self):
         return _make_app_handler(self)
@@ -727,6 +737,8 @@ class App(Dashboard):
             "tuya": {"access_id": acc, "region": region},
             "phone": self.phone_url(),
             "folder": os.path.abspath("."),
+            "installed": self.installed,
+            "taken_over": self.taken_over,
         }
 
     # ---- actions ----
@@ -962,6 +974,24 @@ class App(Dashboard):
             return self.jobs.start("analyze", "Analysis of " + os.path.basename(path), fn)
         raise ValueError(f"unknown job: {kind}")
 
+    def take_over(self):
+        """Ask for the folder of an earlier version and copy its lamps, settings and keys."""
+        self._need_stopped("take over the lamps")
+        if self.jobs.busy():
+            raise Busy(f"Wait until the {_lower_first(self.jobs.job.title)} is done.")
+        if self.choose_folder is None:
+            raise Busy("This is only possible in the window of the installed program.")
+        folder = self.choose_folder()
+        if not folder:
+            return {"ok": True, "cancelled": True}
+        self.ident.release()
+        # the phone link and the port of this running program stay the same
+        hit = takeover.take_over(folder, keep=("web_token", "web_port"))
+        if hit is None:
+            raise Busy("No lamps or settings of LSC DJ Sync found in that folder. Choose the folder with start.bat in it.")
+        self.taken_over = hit
+        return {"ok": True, "cancelled": False}
+
     def open_report(self, path):
         if not isinstance(path, str) or not path.endswith(".lightshow.html") or not os.path.isfile(path):
             raise ValueError("report not found")
@@ -971,6 +1001,15 @@ class App(Dashboard):
 
     def tick(self):
         self.ident.tick()
+
+    def shut_down(self):
+        """Stop everything, in the order that leaves the lamps in a calm state."""
+        self.show.stop(wait=9.0)                              # "lamps off after the show" needs a moment
+        self.jobs.cancel()
+        self.ident.release()
+        runtime.stop()
+        self.stop()
+        log("app stopped")
 
 
 def _is_local(handler):
@@ -1018,8 +1057,9 @@ def _make_app_handler(app):
                 if u.path == "/api/app":
                     return self._json(200, app.state())
                 if u.path == "/api/recordings":
-                    extra = load_settings().get("recent_recordings") or []
-                    return self._json(200, {"recordings": list_recordings(extra)})
+                    cfg = load_settings()
+                    return self._json(200, {"recordings": list_recordings(cfg.get("recent_recordings") or [],
+                                                                          cfg.get("recording_folders") or [])})
                 if u.path == "/api/inputs":
                     try:
                         from .audio import list_inputs
@@ -1130,6 +1170,17 @@ def _make_app_handler(app):
                 else:
                     raise ValueError("what?")
                 return {"ok": True}
+            if path == "/api/window":                        # the program was started a second time
+                show = app.show_window
+                if show is None:                             # just starting, or already closing
+                    return {"ok": False}
+                show()
+                return {"ok": True}
+            if path == "/api/takeover":
+                return app.take_over()
+            if path == "/api/takeover/seen":
+                app.taken_over = None
+                return {"ok": True}
             if path == "/api/quit":
                 app.quit_event.set()
                 return {"ok": True}
@@ -1181,10 +1232,5 @@ def cmd_app(args):
         pass
     finally:
         print("\nStopping...")
-        app.show.stop(wait=9.0)                              # "lamps off after the show" needs a moment
-        app.jobs.cancel()
-        app.ident.release()
-        runtime.stop()
-        app.stop()
-        log("app stopped")
+        app.shut_down()
         print("Stopped.")

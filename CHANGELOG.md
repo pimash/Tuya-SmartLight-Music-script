@@ -1,5 +1,25 @@
 # Changelog
 
+## 3.0.0 (2026-12-28)
+
+**New**
+- **A real Windows program**: download one installer, double-click it, and LSC DJ Sync is in the Start menu and on the
+  desktop, with its own icon and its own window. No Python, no `start.bat` and no black window any more.
+- **Your lamps, settings and Tuya keys come along**: at the first start the program finds the folder of the version
+  with `start.bat` on your desktop, in Downloads or in Documents and copies them. **Import from an earlier version…**
+  on the Settings page does the same for a folder somewhere else. The old folder is not changed, and its recordings
+  stay in the list on the Analyze page.
+- **Updating** is running the new installer. Lamps, settings, keys and recordings are in a folder of their own
+  (**Open data folder** on the Settings page), so an update can't overwrite them.
+- Closing the window stops the program. During a show it asks first.
+- Starting the program a second time brings the open window to the front.
+
+**Fixed**
+- On Windows a second copy of the program could start next to the first one on the same network port. Now the
+  second one notices the first.
+
+`start.bat` and the commands still work for those who run the program from the source code.
+
 ## 2.5.0 (2026-12-27)
 
 **New**

@@ -253,14 +253,14 @@
 <body>
 <div class="gate card" id="gate" hidden>
   <h2>Open LSC DJ Sync</h2>
-  <p class="hint">Use the link shown in the LSC DJ Sync console window, or enter the access code (the part after <b>?k=</b>).</p>
+  <p class="hint">Start LSC DJ Sync again to open it with the right link, or enter the access code (the part after <b>?k=</b>).</p>
   <input type="text" id="gateIn" autocomplete="off" spellcheck="false" placeholder="Access code" style="margin:12px 0">
   <button class="primary" id="gateBtn">Open</button>
 </div>
 
 <div class="bye" id="bye" hidden>
   <h1>LSC DJ Sync has stopped</h1>
-  <p class="muted">You can close this window. Run start.bat to start it again.</p>
+  <p class="muted">You can close this window.</p>
 </div>
 
 <div class="shell" id="shell" hidden>
@@ -281,6 +281,8 @@
   </aside>
 
   <main>
+    <div class="note" id="taken" hidden style="margin-bottom:16px"><div class="row" style="justify-content:space-between">
+      <span id="takenText"></span><button class="mini" id="takenOk">OK</button></div></div>
     <!-- ============================ SHOW ============================ -->
     <section class="page" id="page-show">
       <div class="pagehead"><h1>Show</h1>
@@ -520,7 +522,7 @@
     <!-- ============================ CHECK ============================ -->
     <section class="page" id="page-check" hidden>
       <div class="pagehead"><h1>Check</h1>
-        <p>Checks Python and the packages, the settings, every lamp (reachable, correct key, response time) and the
+        <p>Checks the program, the settings, every lamp (reachable, correct key, response time) and the
           audio input.</p></div>
       <section class="card">
         <div class="row"><button class="primary" id="checkGo">Run check</button>
@@ -568,7 +570,9 @@
             <span>Phone remote</span><span><code id="phoneUrl2"></code></span></div>
           <div class="row" style="margin-top:12px"><button id="openFolder">Open program folder</button>
             <button id="shortcut">Create desktop shortcut</button>
-            <span class="hint">The shortcut starts the program with its console window minimized.</span></div>
+            <button id="takeOver" hidden>Import from an earlier version…</button></div>
+          <p class="hint" id="takeOverHint" hidden>Used LSC DJ Sync with start.bat before? Choose that folder to copy its
+            lamps, settings and Tuya keys. They replace the ones you have here.</p>
         </section>
       </div>
     </section>
@@ -695,7 +699,7 @@ async function api(path, body) {
   const opt = body === undefined ? {} : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) };
   let r;
   try { r = await fetch(`${path}${path.includes("?") ? "&" : "?"}k=${encodeURIComponent(token)}`, opt); }
-  catch (e) { throw new Error("No connection to LSC DJ Sync. Is its console window still open?"); }
+  catch (e) { throw new Error("No connection to LSC DJ Sync. Is it still running?"); }
   const j = await r.json().catch(() => ({}));
   if (r.status === 403 && !S) { showGate(); }
   if (!r.ok) throw new Error(j.error || `Error ${r.status}`);
@@ -944,6 +948,11 @@ function renderShow() {
   ns.querySelector("span").textContent = sh.running ? "Show running" : (S.job && S.job.state === "running") ? S.job.title + " running" : "Stopped";
   $("phoneUrl").textContent = S.phone || "No network connection found"; $("phoneUrl2").textContent = S.phone || "-";
   $("folder").textContent = S.folder || "";
+  $("openFolder").textContent = S.installed ? "Open data folder" : "Open program folder";
+  $("takeOver").hidden = $("takeOverHint").hidden = !S.installed;
+  const tk = S.taken_over;
+  $("taken").hidden = !tk;
+  if (tk) $("takenText").textContent = `${tk.lamps ? plural(tk.lamps, "lamp") + " and your settings" : "Your settings"} were copied from ${tk.folder}.`;
 }
 
 // ---------------------------------------------------------------- lamps page
@@ -1282,6 +1291,11 @@ $("pathGo").onclick = () => { const p = $("pathIn").value.trim(); if (p) startJo
 $("pathIn").onkeydown = (e) => { if (e.key === "Enter") $("pathGo").click(); };
 $("openRecFolder").onclick = () => act("/api/open", { what: "recordings" });
 $("openFolder").onclick = () => act("/api/open", { what: "folder" });
+$("takenOk").onclick = async () => { await act("/api/takeover/seen", {}); poll(); };
+$("takeOver").onclick = async () => {
+  const j = await act("/api/takeover", {});
+  if (j && !j.cancelled) { editLamps = null; delete $("optSafe").dataset.init; await poll(); loadInputs(); toast("Lamps and settings copied"); }
+};
 $("shortcut").onclick = () => act("/api/shortcut", {}, "Shortcut created on your desktop");
 async function loadRecordings() {
   const j = await act("/api/recordings");
