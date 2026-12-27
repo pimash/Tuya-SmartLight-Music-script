@@ -65,8 +65,11 @@ def test_start_bat_opens_the_app(tmp_path):
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
         port = s.getsockname()[1]
-    p = subprocess.Popen([str(folder / "start.bat"), "--no-window", "--web-port", str(port)], stdin=subprocess.DEVNULL,
-                         stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    # Not to a pipe: Windows gives it 4096 bytes, and pip stops halfway when nobody reads more than that.
+    log = tmp_path / "output.txt"
+    with open(log, "wb") as f:
+        p = subprocess.Popen([str(folder / "start.bat"), "--no-window", "--web-port", str(port)],
+                             stdin=subprocess.DEVNULL, stdout=f, stderr=subprocess.STDOUT)
     try:
         end = time.monotonic() + 150
         while True:
@@ -77,10 +80,10 @@ def test_start_bat_opens_the_app(tmp_path):
                     assert r.status == 200
                 break
             except (OSError, ValueError, KeyError):
-                assert p.poll() is None and time.monotonic() < end, "start.bat did not start the app"
+                assert p.poll() is None and time.monotonic() < end, \
+                    "start.bat did not start the app:\n" + log.read_text(errors="replace")
                 time.sleep(0.5)
-        out, _ = p.communicate(timeout=30)
-        assert p.returncode == 0 and b"Stopped." in out
+        assert p.wait(timeout=30) == 0 and "Stopped." in log.read_text(errors="replace")
     finally:
         if p.poll() is None:
             subprocess.run(["taskkill", "/T", "/F", "/PID", str(p.pid)], capture_output=True)
