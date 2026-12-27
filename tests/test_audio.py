@@ -10,6 +10,8 @@ import threading
 import numpy as np
 import pytest
 
+import synth
+from lscdj import audio
 from lscdj.audio import AudioFileError, WavFile, file_blocks, open_audio_file
 
 
@@ -250,3 +252,15 @@ def test_sound_card_works_in_every_thread_on_windows():
     out = json.loads(r.stdout.strip().splitlines()[-1])
     assert "0x800401f0" in out["without"], out           # the error as it happened
     assert "0x800401f0" not in out["with"], out          # (no sound card on a test server is fine)
+
+
+def test_mp3_with_the_ffmpeg_of_the_package(tmp_path, monkeypatch):
+    """Without ffmpeg on the PC, the one of imageio-ffmpeg is used (it has no ffprobe for the length)."""
+    pytest.importorskip("imageio_ffmpeg")
+    monkeypatch.setattr(audio.shutil, "which", lambda name: None)
+    synth.write_wav(str(tmp_path / "a.wav"), np.sin(np.arange(44100 * 2) * 0.05) * 0.5)
+    subprocess.run([audio.ffmpeg_exe(), "-v", "error", "-i", str(tmp_path / "a.wav"), str(tmp_path / "a.mp3")], check=True)
+    f = audio.open_audio_file(str(tmp_path / "a.mp3"))
+    assert abs(f.duration - 2.0) < 0.1
+    x = np.concatenate(list(f.chunks()))
+    assert abs(len(x) / f.sr - 2.0) < 0.1 and 0.4 < np.abs(x).max() < 0.6

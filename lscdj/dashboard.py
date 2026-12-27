@@ -10,6 +10,7 @@ import os
 import queue
 import socket
 import sys
+import tempfile
 import threading
 import time
 import traceback
@@ -19,6 +20,7 @@ from urllib.parse import parse_qs, urlparse
 from . import __version__, runtime
 from .lamps import DP_MODES
 from .show import STYLES, THEMES
+from .video_timing import MAX_VIDEO_BYTES, VideoError, measure
 
 WEB_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "web")
 MAX_HZ = 15.0
@@ -129,6 +131,8 @@ class Dashboard:
         self._last_pub = 0.0
         self.httpd = None
         self.clients = 0
+        self.memory = None                          # what the (last) show heard: video_timing.ShowMemory
+        self.video_lock = threading.Lock()          # one video at a time
         with open(os.path.join(WEB_DIR, "dashboard.html"), encoding="utf-8") as f:
             page = f.read()
         page = (page.replace("__THEMES__", json.dumps(THEMES))
@@ -182,6 +186,22 @@ class Dashboard:
         return f"http://localhost:{self.port}{q}", lan
 
     # ---- web server side ----
+    def set_live(self, cmd):
+        self.commands.put(cmd)
+        return "live"
+
+    def latency_ms(self):
+        return (json.loads(self._snap).get("settings") or {}).get("latency_ms")
+
+    def timing_from_video(self, path):
+        """Measure the lamps in a video and set the timing. VideoError when that is not possible."""
+        if self.memory is None:
+            raise VideoError("Start the show with the timing test first, and film the lamps while music plays.")
+        before = self.latency_ms()
+        res = measure(path, self.memory)
+        self.set_live({"latency_ms": res["latency_ms"]})
+        return dict(res, before=before)
+
     def authorized(self, handler, qs):
         tok = (qs.get("k") or [""])[0] or handler.headers.get("X-Token", "")
         return bool(self.token) and hmac.compare_digest(tok.encode("utf-8"), self.token.encode("utf-8"))
@@ -235,9 +255,48 @@ def _make_handler(dash):
                 return self._stream()
             return self._json(404, {"error": "not found"})
 
+        def _timing_video(self, qs):
+            """The body of the request is a video of the lamps, as the phone saved it."""
+            self.close_connection = True            # no more requests on this connection: the body may be unread
+            if not dash.authorized(self, qs):
+                return self._json(403, {"error": "wrong or missing key"})
+            try:
+                left = int(self.headers.get("Content-Length") or 0)
+            except ValueError:
+                left = 0
+            if left <= 0:
+                return self._json(400, {"error": "The video is empty."})
+            if left > MAX_VIDEO_BYTES:
+                return self._json(413, {"error": "The video is too large. Film about 10 seconds."})
+            if not dash.video_lock.acquire(blocking=False):
+                return self._json(409, {"error": "Another video is being measured. Try again in a moment."})
+            try:
+                with tempfile.TemporaryDirectory(prefix="lscdj-") as tmp:
+                    path = os.path.join(tmp, "video")
+                    with open(path, "wb") as f:
+                        while left > 0:
+                            data = self.rfile.read(min(left, 1 << 20))
+                            if not data:
+                                return None         # the phone went away
+                            f.write(data)
+                            left -= len(data)
+                    return self._json(200, dash.timing_from_video(path))
+            except VideoError as e:
+                return self._json(422, {"error": str(e)})
+            except CLIENT_GONE:
+                return None
+            except Exception as e:
+                runtime.log("video: " + traceback.format_exc().strip().replace("\n", " | "))
+                return self._json(500, {"error": f"The video could not be measured ({e.__class__.__name__}). The "
+                                                 "details are in lsc_dj.log."})
+            finally:
+                dash.video_lock.release()
+
         def do_POST(self):
             u = urlparse(self.path)
             qs = parse_qs(u.query)
+            if u.path == "/api/timing/video":
+                return self._timing_video(qs)
             if u.path != "/api/set":
                 return self._json(404, {"error": "not found"})
             if not dash.authorized(self, qs):

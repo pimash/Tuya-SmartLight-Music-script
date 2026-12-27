@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.5.0 (2026-12-27)
+
+**New**
+- **Set the timing with a video.** Tap **Film the lamps** on the phone remote and film the lamps for 10 seconds with the
+  sound on, while a track with a clear kick plays. The program finds the music of the video back in what it heard,
+  compares the flashes with the kicks, and sets the timing. *Undo* puts the old timing back. In the app, *Choose
+  video…* on the Timing card does the same with a video you already made. The video goes only to your own PC and is
+  deleted after measuring.
+- MP3, FLAC and M4A recordings can be analyzed without installing ffmpeg yourself: it now comes with the packages that
+  the program installs (`imageio-ffmpeg`, a download of about 40 MB, once).
+
 ## 2.4.0 (2026-12-27)
 
 **New**

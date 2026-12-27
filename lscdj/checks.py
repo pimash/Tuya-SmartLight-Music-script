@@ -2,12 +2,12 @@
 import json
 import os
 import platform
-import shutil
 import socket
 import sys
 import threading
 import time
 
+from .audio import ffmpeg_exe
 from .lamps import Bulb, halt_all
 from .settings import LAMPS, OLD_LAMPS, OLD_SETTINGS, SETTINGS, load_settings
 
@@ -161,8 +161,10 @@ def collect(res, lamps_path=LAMPS, port=None, lamps=True, audio=True):
                                      "again: it installs what is missing.")
             else:
                 res.line(mod, "info", hint)
-    res.line("ffmpeg", "info", "Found: MP3, FLAC and M4A files can be analyzed." if shutil.which("ffmpeg")
-             else "Optional, not found. Only needed to analyze MP3, FLAC or M4A files; WAV always works.")
+    res.line("ffmpeg", "info", "Found: setting the timing with a video works, and MP3, FLAC and M4A files can be "
+             "analyzed." if ffmpeg_exe() else
+             "Optional, not found. Needed to set the timing with a video and to analyze MP3, FLAC or M4A files. "
+             "Installed at the next start when this PC is online.")
 
     res.group("Files")
     if not os.path.exists(SETTINGS) and (os.path.exists(OLD_SETTINGS) or os.path.exists(OLD_LAMPS)):

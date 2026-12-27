@@ -81,7 +81,7 @@ wifi only.
 2. Install **Python** from [python.org](https://www.python.org/downloads/). In the first screen of the
    installer, tick **Add python.exe to PATH**.
 3. Double-click **`start.bat`** in the program folder. The first time it installs the packages the program needs
-   (numpy, tinytuya, soundcard and qrcode), which takes about a minute. Then a window with the app opens.
+   (numpy, tinytuya, soundcard, qrcode and ffmpeg), which takes a minute or two. Then a window with the app opens.
 
 That is the only file you ever start. Rather start it from your desktop? Click **Create desktop shortcut** on the
 **Settings** page.
@@ -205,7 +205,27 @@ The light should land exactly on the kick. The program knows the tempo, so it pr
 the light a little earlier: the **Timing** on the Show page says how much. That time is not about the speed
 of your internet: it is how long your lamps take to show a change (wifi plus the lamp itself, including its
 fade), often a few hundred milliseconds even on a fast network. With too little, the light comes late, and
-around a quarter of a second late it lands exactly between the kicks. You tune it once:
+around a quarter of a second late it lands exactly between the kicks. You tune it once.
+
+**The easy way: film the lamps**
+
+<img src="docs/images/phone-timing.png" alt="The Timing card on the phone: Film the lamps, and the result: Timing set to 262 ms, the light came 162 ms too late" width="270" align="right">
+
+1. Click **Start show** and play a track with a clear, steady kick, loud enough to hear in the room.
+2. Open the [phone remote](#phone-remote) and tap **Film the lamps**. The lamps now flash white on every beat. Film
+   them for about 10 seconds, **with the sound on**, and choose *Use video*. Hold the phone still, with all lamps in
+   the picture and little other light.
+3. After a few seconds the phone shows how much too late or too early the light came, and the timing is set. Tap
+   **End timing test** to go back to the show, or **Undo** to put the old timing back.
+
+The program knows what it heard and when it sent each flash. It finds that music back in the sound of your video, so
+it can compare the flashes with the kicks, to about 20 ms. The video goes only to your own PC, over your own wifi, and
+is deleted after measuring. Did you film with the camera app of your phone during the timing test? Tap **Use a video
+from this phone**, or use **Choose video…** on the PC, within 9 minutes.
+
+<br clear="right">
+
+**By eye**
 
 1. Play a track with a clear kick.
 2. On the **Show** page, switch on **Timing test**. The lamps now only flash white on every beat.
@@ -215,9 +235,10 @@ around a quarter of a second late it lands exactly between the kicks. You tune i
    - **Before** the kick: click **−10 ms** next to *Light is early*.
 
    The 50 ms buttons take bigger steps. Repeat until the flash falls on the kick.
-4. Optional: try the three control modes on the **Settings** page (*Colour*, *Control*, *Music*) and keep
-   the one that looks tightest. In *Colour* mode many Tuya bulbs fade a little by themselves, which feels
-   like a small delay; tune the timing again after you change the mode.
+
+Optional: try the three control modes on the **Settings** page (*Colour*, *Control*, *Music*) and keep
+the one that looks tightest. In *Colour* mode many Tuya bulbs fade a little by themselves, which feels
+like a small delay; tune the timing again after you change the mode.
 
 Switch the timing test off again. The timing is saved.
 
@@ -249,7 +270,7 @@ Everything you change is saved for the next time. What the lamps do when you sto
 
 The **Phone remote** card on the Show page has a QR code. Scan it with your phone's camera (same wifi as the PC) and you see the show
 live in the DJ booth: the lamps, the tempo, the key, where you are in the phrase, and what happened. You
-can also press **Drop now** and **Blackout**, change the timing, the style, the colours and the brightness, or
+can also press **Drop now** and **Blackout**, [set the timing with a video](#6-tune-the-timing-once), change the timing, the style, the colours and the brightness, or
 pause the effects.
 
 The link contains a secret code, so nobody else on the network can change your lights. The first time,
@@ -263,7 +284,7 @@ connect. Only the PC itself can change the lamp list, the settings files or quit
 ![The Analyze page: a recording of 4:05 at 126.3 BPM with 2 drops, and the list of recordings](docs/images/app-analyze.png)
 
 On the **Analyze** page you pick a recording (your recordings are listed; *Choose file…* opens any WAV,
-or mp3/flac/m4a when [ffmpeg](https://ffmpeg.org) is installed). In a few minutes the program runs the whole
+mp3, flac or m4a). In a few minutes the program runs the whole
 set through exactly the same analysis and light show as live, and shows the tempo, the drops, the buildups
 and the breakdowns. **Open report** for all the details:
 
@@ -371,7 +392,9 @@ gliding.
 | Installing the packages failed | Is the PC online? Start `start.bat` again to retry. The message above the error says which package is the problem. |
 | *responds, but … key … is probably wrong* | The lamp was removed and added again in Smart Life: click **Import lamps** again. |
 | The lamps stutter | Wifi bulbs manage about 8 to 12 updates per second. Good 2.4 GHz signal helps; on the command line `--max-rate 7` sends less. |
-| The light lands between the kicks (on the "and") | The timing is too low. It is not about your internet speed: lamps need a few hundred ms to react. On the Show page: **Timing test** on, then **Shift half a beat** (step 6). |
+| The light lands between the kicks (on the "and") | The timing is too low. It is not about your internet speed: lamps need a few hundred ms to react. Tap **Film the lamps** on the phone remote, or switch on **Timing test** and click **Shift half a beat** (step 6). |
+| *The music in the video was not recognised* | The music must be loud enough in the video, with the sound on, and the video at most 9 minutes old. Slow-motion videos don't work. |
+| *No flashes found* in the video | Film from closer, with all lamps in the picture, and dim other lights. The lamps must flash white on every beat while you film. |
 | The lamps are out of step with each other | **Run lamp test** on the Lamps page and give the faster lamps the suggested hold back value. |
 | The colours seem random | Key colours are experimental with music without a clear key: pick a fixed colour theme. |
 | `fromstring` error on Windows | Run `pip install "numpy<2"`. |
@@ -468,6 +491,7 @@ The code is in the `lscdj` package; `lsc_dj.py` only starts it (`python -m lscdj
 | `dashboard.py`, `web/dashboard.html` | phone dashboard (standard library web server + Server-Sent Events) |
 | `report.py`, `web/report.html` | set analysis and HTML report |
 | `discover.py`, `tuya.py` | searching, adding and removing lamps, following changed IP addresses; getting the lamps from the Tuya cloud |
+| `video_timing.py` | the timing from a phone video: finds the sound back, measures the flashes |
 | `packages.py` | installs what `requirements.txt` asks for when the app starts (standard library only) |
 | `checks.py`, `live.py` | the check and lamp test, live settings |
 | `cli.py`, `settings.py`, `rekordbox.py` | commands, settings files, rkbx_link OSC |
@@ -477,7 +501,8 @@ the live dashboard. The cloud is only contacted when you click *Import lamps*, a
 a new device without a key while the Access ID and Secret are saved.
 
 Tests (no lamps or audio device needed; they use synthetic DJ tracks with known beats and drops from
-`tests/synth.py`, simulated lamps, a fake lamp that speaks the Tuya protocol on this PC, and a fake Tuya cloud):
+`tests/synth.py`, simulated lamps, made-up phone videos of them (`tests/film.py`), a fake lamp that speaks the Tuya
+protocol on this PC, and a fake Tuya cloud):
 ```
 pip install pytest
 python -m pytest

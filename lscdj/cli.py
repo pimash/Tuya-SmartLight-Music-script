@@ -19,6 +19,7 @@ from .runtime import LOG_PATH, PreciseTimers, log
 from .settings import LAMPS, SETTINGS, count_lamps, load_lamps, load_settings, migrate, save_settings, web_token
 from .show import STYLES, THEMES
 from .util import ansi
+from .video_timing import ShowMemory
 
 DEFAULT_WEB_PORT = 8765
 TUYA_PORT = 6668
@@ -210,6 +211,8 @@ def cmd_run(args):
                     phrase=args.phrase, use_key=not args.no_key, sens=args.sens, style=style, theme=theme,
                     max_brightness=max_b, rbx=rbx, now=now)
     dash = None if args.no_web else _start_dashboard(args.web_port or int(cfg.get("web_port", DEFAULT_WEB_PORT)), cfg)
+    if dash is not None:
+        engine.memory = dash.memory = ShowMemory(src.sr, src.block)
 
     keys = queue.Queue()
     restore = start_keys(keys) if args.calibrate else (lambda: None)

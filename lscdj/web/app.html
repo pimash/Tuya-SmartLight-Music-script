@@ -172,6 +172,12 @@
   .formgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 14px; }
   .dialog.wide { width: min(720px, 94vw); max-height: 92vh; overflow: auto; }
   .dialog h3 { font-size: 14px; margin: 18px 0 0; color: #c7cdda; }
+  .film { background: #11151d; border: 1px solid var(--line); border-radius: 9px; padding: 12px; margin: 12px 0 4px; }
+  .film b { font-weight: 600; } .film .hint { margin: 4px 0 10px; }
+  .filmout { margin-top: 10px; padding: 10px 12px; border-radius: 8px; font-size: 14px; background: #141c2e;
+    border: 1px solid #2a3758; }
+  .filmout[data-kind="done"] { background: #11271b; border-color: #235c3b; }
+  .filmout[data-kind="bad"] { background: #2a1418; border-color: #5a2430; color: #ffb4bd; }
   .live2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
   .live2 button { min-height: 54px; font-size: 16px; font-weight: 650; }
   .live2 button[aria-pressed="true"] { background: #f5d76e; border-color: #f5d76e; color: #14161c; }
@@ -324,6 +330,16 @@
           <div class="row"><div class="big"><span id="lat">--</span><small>ms before the beat</small></div></div>
           <p class="hint">The program predicts every kick and sends the light this much earlier, so it lands on the
             kick. Lamps need time to react (wifi plus the lamp itself), often a few hundred ms, even on a fast network.</p>
+          <div class="film"><b>Set the timing with a video</b>
+            <p class="hint">Open the phone remote (the QR code below), play a track with a clear kick, and tap <b>Film the
+              lamps</b>: 10 seconds, with the sound on. You can also choose a video here that you made during the timing
+              test.</p>
+            <button id="filmPick">Choose video…</button>
+            <input type="file" id="filmFile" accept="video/*,.mov,.mp4" hidden>
+            <div class="filmout" id="filmOut" role="status" hidden><span id="filmText"></span>
+              <div class="progress" id="filmProg" hidden><div></div></div>
+              <div class="row" style="margin-top:8px"><button id="filmDone" hidden>End timing test</button>
+                <button id="filmUndo" hidden>Undo</button></div></div></div>
           <div class="toggle"><div class="t">Timing test<small>A white flash on every beat. Play a track with a clear
             kick. Starts the show if needed.</small></div>
             <button class="switch" id="calib" aria-pressed="false" aria-label="Timing test"></button></div>
@@ -469,7 +485,7 @@
         <div class="row">
           <button class="primary" id="chooseFile">Choose file…</button>
           <button id="openRecFolder">Open recordings folder</button>
-          <span class="hint">WAV is always supported. MP3, FLAC and M4A need ffmpeg.</span>
+          <span class="hint">WAV is always supported. MP3, FLAC and M4A work too.</span>
         </div>
         <div class="row" id="pathRow" style="margin-top:12px" hidden>
           <input type="text" id="pathIn" placeholder="Path of a recording, for example C:\Users\you\Music\set.wav"
@@ -728,6 +744,42 @@ async function setLive(cmd, okMsg) {
   } catch (e) { toast(e.message); }
 }
 
+const FILM_BUTTONS = ["filmPick"];
+// ---------------------------------------------------------------- timing from a video of the lamps
+const MAX_VIDEO = 700 * 1024 * 1024;
+let filmBefore = null;
+function filmShow(text, kind, progress) {          // kind: "busy", "done" or "bad"
+  $("filmOut").hidden = false; $("filmText").textContent = text; $("filmOut").dataset.kind = kind;
+  $("filmProg").hidden = kind !== "busy"; $("filmProg").classList.toggle("indet", progress == null);
+  $("filmProg").firstElementChild.style.width = progress == null ? "" : `${Math.round(100 * progress)}%`;
+  $("filmDone").hidden = kind !== "done"; $("filmUndo").hidden = kind !== "done" || filmBefore == null;
+  FILM_BUTTONS.forEach((id) => $(id).disabled = kind === "busy");
+}
+function filmResult(r) {
+  const d = r.before == null ? null : Math.round(r.latency_ms - r.before);
+  if (d == null) return `Timing set to ${r.latency_ms} ms.`;
+  if (Math.abs(d) <= 10) return `The timing was right already (${Math.round(r.before)} ms, measured ${r.latency_ms} ms).`;
+  return `Timing set to ${r.latency_ms} ms. The light came ${Math.abs(d)} ms too ${d > 0 ? "late" : "early"}.`;
+}
+function filmUpload(file) {
+  if (!file) return;
+  filmBefore = null;
+  if (file.size > MAX_VIDEO) { filmShow("The video is too large. Film about 10 seconds.", "bad"); return; }
+  const x = new XMLHttpRequest();
+  x.open("POST", `/api/timing/video?k=${encodeURIComponent(token)}`);
+  x.upload.onprogress = (e) => { if (e.lengthComputable && e.loaded < e.total)
+    filmShow(`Sending the video… ${Math.round(100 * e.loaded / e.total)}%`, "busy", e.loaded / e.total); };
+  x.upload.onload = () => filmShow("Measuring the flashes and the kicks…", "busy");
+  x.onerror = () => filmShow("No connection to LSC DJ Sync. Try again.", "bad");
+  x.onload = () => {
+    let j = {}; try { j = JSON.parse(x.responseText); } catch (e) { }
+    if (x.status !== 200) { filmShow(j.error || `Error ${x.status}`, "bad"); return; }
+    filmBefore = j.before; filmShow(filmResult(j), "done");
+  };
+  filmShow("Sending the video…", "busy", 0);
+  x.send(file);
+}
+
 function buildStatic() {
   seg($("style"), STYLES, (v) => setLive({ style: v }));
   const th = $("themes"); th.innerHTML = "";
@@ -746,6 +798,12 @@ function buildStatic() {
     if (!S || !S.show.running) { if (on) startShow({ calibrate: true }); return; }
     setLive({ calibrate: on }, null);
   };
+  $("filmPick").onclick = () => { $("filmFile").value = ""; $("filmFile").click(); };
+  $("filmFile").onchange = () => filmUpload($("filmFile").files[0]);
+  $("filmDone").onclick = () => { if (S && S.show.running) setLive({ calibrate: false }, "Back to the show");
+    $("filmOut").hidden = true; };
+  $("filmUndo").onclick = () => { setLive({ latency_ms: filmBefore }, `Back to ${Math.round(filmBefore)} ms`);
+    $("filmOut").hidden = true; };
   let rt = null;
   $("maxb").oninput = () => { $("maxv").textContent = $("maxb").value + "%";
     clearTimeout(rt); rt = setTimeout(() => setLive({ max_brightness: Number($("maxb").value) / 100 }, null), 200); };
