@@ -11,7 +11,7 @@ import subprocess
 import sys
 
 REQUIREMENTS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "requirements.txt")
-OPTIONAL = {"qrcode"}                        # everything works without these
+OPTIONAL = {"qrcode", "imageio-ffmpeg"}      # the show works without these
 
 
 def parse(path=REQUIREMENTS):

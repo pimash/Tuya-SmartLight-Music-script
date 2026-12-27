@@ -28,6 +28,7 @@ from .runtime import PreciseTimers, log
 from .settings import (LAMPS, _read_json, _write_json, _write_lock, count_lamps, load_settings, migrate,
                        save_settings, web_token)
 from .show import STYLES, THEMES
+from .video_timing import ShowMemory
 
 WEB_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "web")
 ICON = os.path.join(WEB_DIR, "icon.ico")
@@ -323,6 +324,7 @@ class ShowRunner:
                             max_brightness=float(cfg.get("max_brightness", 1.0)), now=now)
             if opts.get("calibrate"):
                 engine.show.calib = True
+            engine.memory = self.app.memory = ShowMemory(src.sr, src.block)
             self.engine = engine
             log(f"=== app: show started ({len(bulbs)} lamps, sim={bool(opts.get('sim'))}, record={rec}) ===")
             self.info.update(running=True, starting=False, since=time.time(), recording=rec, lamps=len(bulbs),
@@ -761,6 +763,10 @@ class App(Dashboard):
         save_settings(save)
         return "saved"
 
+    def latency_ms(self):
+        engine = self.show.engine
+        return engine.latency_ms if engine is not None else load_settings().get("latency_ms", 100)
+
     def save_settings(self, d):
         d = validate_settings(d)
         if "latency_ms" in d:
@@ -1037,6 +1043,8 @@ def _make_app_handler(app):
         def do_POST(self):
             u = urlparse(self.path)
             qs = parse_qs(u.query)
+            if u.path == "/api/timing/video":
+                return self._timing_video(qs)
             if u.path == "/api/set":
                 if not self._gate(qs, local=False):
                     return None

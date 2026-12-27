@@ -10,11 +10,13 @@ import urllib.request
 
 import pytest
 
+import film
 import synth
 from fake_lamp import FakeLamp
 from lscdj import app as appmod
 from lscdj import runtime
 from lscdj.app import App, _is_local, position_names, update_lamps
+from lscdj.audio import ffmpeg_exe
 
 TOKEN = "app-test-token"
 KEY_A, KEY_B, KEY_C = "aaaaaaaaaaaaaaaa", "bbbbbbbbbbbbbbbb", "cccccccccccccccc"
@@ -508,3 +510,47 @@ def test_app_command_starts_and_quits(in_tmp, capsys):
     assert f"http://localhost:{port}/?k={token}" in out and "Stopped." in out
     runtime.reset()
     runtime.set_logging(True)
+
+
+# ---------------------------------------------------------------- the timing from a video
+def send_video(a, data, token=TOKEN):
+    req = urllib.request.Request(f"http://127.0.0.1:{a.port}/api/timing/video?k={token}", data=data, method="POST",
+                                 headers={"Content-Type": "video/mp4"})
+    try:
+        with urllib.request.urlopen(req, timeout=60) as r:
+            return r.status, json.loads(r.read())
+    except urllib.error.HTTPError as e:
+        return e.code, json.loads(e.read())
+
+
+def test_a_video_sets_the_timing(web, in_tmp):
+    if not ffmpeg_exe():
+        pytest.skip("needs ffmpeg")
+    assert send_video(web, b"x" * 100, token="wrong")[0] == 403
+    assert send_video(web, b"")[0] == 400
+    code, j = send_video(web, b"x" * 100)
+    assert code == 422 and "Start the show" in j["error"]
+    x = film.track(128.0, bars=13)
+    web.memory, cmds = film.play_show(x, 100.0)
+    code, j = send_video(web, b"x" * 100)
+    assert code == 422 and "can't be read" in j["error"]
+    video = film.film(in_tmp / "phone.mov", x, cmds, 11.0, delay=0.24).read_bytes()
+    code, j = send_video(web, video)
+    assert code == 200 and j["before"] == 100 and 240 <= j["latency_ms"] <= 300
+    assert state(web)["settings"]["latency_ms"] == j["latency_ms"]       # no show is running: saved for the next one
+    web.video_lock.acquire()
+    assert send_video(web, video)[0] == 409
+    web.video_lock.release()
+
+
+def test_the_show_remembers_what_it_heard(web, in_tmp):
+    synth.write_wav("t.wav", film.track(128.0, bars=6)[: 44100 * 6])
+    assert post(web, "/api/show/start", {"sim": True, "calibrate": True, "file": str(in_tmp / "t.wav")})[0] == 200
+    end = time.monotonic() + 12
+    while time.monotonic() < end and not (web.memory and len(web.memory.beats) >= 3):
+        time.sleep(0.1)
+    assert len(web.memory.beats) >= 3 and all(b[2] and 0.08 < b[0] - b[1] < 0.15 for b in web.memory.beats)
+    code, j = send_video(web, b"x" * 100)                                 # also while the show runs
+    assert code == 422
+    assert post(web, "/api/show/stop")[0] == 200
+    assert web.memory is not None                                         # a video may still come

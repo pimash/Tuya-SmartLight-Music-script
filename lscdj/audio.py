@@ -5,6 +5,7 @@ WAV (8/16/24/32-bit, float) always works; mp3, flac, m4a etc. when ffmpeg is ins
 """
 import contextlib
 import os
+import re
 import shutil
 import struct
 import subprocess
@@ -109,26 +110,48 @@ class WavFile:
                 yield self._decode(raw)
 
 
+def ffmpeg_exe():
+    """Path of ffmpeg: the one on this PC, else the one that comes with the package imageio-ffmpeg. None without."""
+    exe = shutil.which("ffmpeg")
+    if exe:
+        return exe
+    try:
+        import imageio_ffmpeg
+        return imageio_ffmpeg.get_ffmpeg_exe()
+    except Exception:                         # not installed, or without a program for this computer
+        return None
+
+
 class FfmpegFile:
     """Any format ffmpeg knows (mp3, flac, m4a, aiff, ...), converted to mono float32."""
 
     def __init__(self, path, sr=44100):
-        self.exe = shutil.which("ffmpeg")
+        self.exe = ffmpeg_exe()
         if not self.exe:
-            raise AudioFileError("this format needs ffmpeg (not found). Convert it to WAV, "
-                                 "or install ffmpeg (https://ffmpeg.org) and add it to your PATH")
+            raise AudioFileError("this format needs ffmpeg (not found). Start LSC DJ Sync again while this PC is online "
+                                 "(it installs what is missing), or convert the file to WAV")
         self.path, self.sr, self.channels = path, sr, 1
         self.duration = self._probe_duration()
 
     def _probe_duration(self):
         probe = shutil.which("ffprobe")
         if not probe:
-            return None
+            return self._duration_from_ffmpeg()
         try:
             out = subprocess.run([probe, "-v", "error", "-show_entries", "format=duration", "-of",
                                   "default=noprint_wrappers=1:nokey=1", self.path],
                                  capture_output=True, text=True, timeout=30).stdout.strip()
             return float(out)
+        except Exception:
+            return None
+
+    def _duration_from_ffmpeg(self):
+        """The package imageio-ffmpeg has no ffprobe, but ffmpeg itself prints the length too."""
+        try:
+            err = subprocess.run([self.exe, "-hide_banner", "-nostdin", "-i", self.path], capture_output=True, timeout=30,
+                                 creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).stderr
+            h, m, s = re.search(rb"Duration: (\d+):(\d+):([\d.]+)", err).groups()
+            return int(h) * 3600 + int(m) * 60 + float(s)
         except Exception:
             return None
 
@@ -160,7 +183,7 @@ def open_audio_file(path):
         try:
             return WavFile(path)
         except AudioFileError:
-            if shutil.which("ffmpeg"):
+            if ffmpeg_exe():
                 return FfmpegFile(path)
             raise
     return FfmpegFile(path)

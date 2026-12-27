@@ -12,7 +12,7 @@ from lscdj import packages
 
 def test_requirements_are_read():
     reqs = dict(packages.parse())
-    assert set(reqs) == {"numpy", "tinytuya", "soundcard", "qrcode"} and reqs["tinytuya"] == "1.13"
+    assert set(reqs) == {"numpy", "tinytuya", "soundcard", "qrcode", "imageio-ffmpeg"} and reqs["tinytuya"] == "1.13"
     assert packages.OPTIONAL < set(reqs)
 
 

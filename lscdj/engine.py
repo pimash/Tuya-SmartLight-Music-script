@@ -89,6 +89,7 @@ class Engine:
         self.events = deque(maxlen=max_events)
         self.log_events = log_events
         self.errors = 0
+        self.memory = None                      # live: remembers sound and beats (video_timing.ShowMemory)
         self.ev = None
         self.out = [(0.0, 0.0, 0.0)] * n_lamps
         self._prev_mode = None
@@ -174,9 +175,13 @@ class Engine:
             self.errors += 1
             if self.errors < 20:
                 log("analysis error: " + traceback.format_exc().replace("\n", " | "))
+            if self.memory is not None:
+                self.memory.add(block, None, self)
             return None
         self.rbx_on = bool(self.rbx and self.rbx.apply(ev, now, self.an.lead))
         try:
+            if self.memory is not None:
+                self.memory.add(block, ev, self)
             colours = self.show.frame(ev, now)
         except Exception:
             self.errors += 1

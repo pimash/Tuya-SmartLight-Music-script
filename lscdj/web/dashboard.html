@@ -71,6 +71,19 @@
   .tbtns .lbl { font-size: 14px; }
   .tbtns .lbl small { display: block; color: var(--muted); font-size: 12px; }
   .tbtns .wide { grid-column: span 2; }
+  .film { background: #10131a; border: 1px solid var(--line); border-radius: 12px; padding: 12px; margin: 10px 0 4px; }
+  .film .primary { width: 100%; font-weight: 650; }
+  .film .hint { margin: 8px 0 0; }
+  .film .plain { background: none; border: 0; padding: 6px 0 0; min-height: 36px; color: #a9b9ff; font-size: 13.5px; }
+  .filmout { margin-top: 10px; padding: 10px 12px; border-radius: 10px; font-size: 14px; background: #1a1f2b;
+    border: 1px solid var(--line); }
+  .filmout[data-kind="done"] { background: #11271b; border-color: #235c3b; }
+  .filmout[data-kind="bad"] { background: #2a1418; border-color: #5a2430; }
+  .progress { height: 8px; border-radius: 99px; background: #232938; overflow: hidden; margin-top: 10px; }
+  .progress > div { height: 100%; width: 0; background: linear-gradient(90deg, #4f7cff, #7c8cff); }
+  .progress.indet > div { width: 35%; animation: slide 1.2s infinite ease-in-out; }
+  @keyframes slide { 0% { margin-left: -35%; } 100% { margin-left: 100%; } }
+  button:disabled { opacity: .5; }
   .live2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
   .live2 button { min-height: 72px; font-size: 18px; font-weight: 650; }
   .live2 button[aria-pressed="true"] { background: #f5d76e; border-color: #f5d76e; color: #14161c; }
@@ -152,6 +165,18 @@
       <div class="row"><div class="big"><span id="lat">--</span><small>ms before the beat</small></div></div>
       <p class="hint">The program predicts every kick and sends the light this much earlier, so it lands on the kick.
         Lamps need time to react, often a few hundred ms, even on a fast network.</p>
+      <div class="film">
+        <button class="primary" id="film">Film the lamps</button>
+        <p class="hint">Sets the timing for you. Play a track with a clear kick, and film the lamps for 10 seconds with
+          the sound on. They flash white on every beat while you film.</p>
+        <button class="plain" id="filmPick">Use a video from this phone</button>
+        <input type="file" id="filmCam" accept="video/*" capture="environment" hidden>
+        <input type="file" id="filmFile" accept="video/*" hidden>
+        <div class="filmout" id="filmOut" role="status" hidden><span id="filmText"></span>
+          <div class="progress" id="filmProg" hidden><div></div></div>
+          <div class="row" style="margin-top:8px"><button id="filmDone" hidden>End timing test</button>
+            <button id="filmUndo" hidden>Undo</button></div></div>
+      </div>
       <div class="toggle">
         <div class="t">Timing test<small>A white flash on every beat. Play a track with a clear kick.</small></div>
         <button class="switch" id="calib" aria-pressed="false" aria-label="Timing test"></button>
@@ -275,6 +300,7 @@ function buildStatic() {
     b.onclick = () => send({ latency_delta: Number(b.dataset.lat) }));
   $("halfBeat").onclick = () => send({ latency_half_beat: true }, "Shifted half a beat. Check the flash again.");
   $("calib").onclick = () => send({ calibrate: $("calib").getAttribute("aria-pressed") !== "true" });
+  filmSetup();
   $("pause").onclick = () => send({ pause: $("pause").getAttribute("aria-pressed") !== "true" });
   $("dropNow").onclick = () => send({ drop_now: true }, "Drop!");
   $("blackout").onclick = () => send({ blackout: $("blackout").getAttribute("aria-pressed") !== "true" }, null);
@@ -284,6 +310,56 @@ function buildStatic() {
     $("maxv").textContent = $("maxb").value + "%";
     clearTimeout(rt); rt = setTimeout(() => send({ max_brightness: Number($("maxb").value) / 100 }, null), 150);
   };
+}
+
+const FILM_BUTTONS = ["film", "filmPick"];
+// ---------------------------------------------------------------- timing from a video of the lamps
+const MAX_VIDEO = 700 * 1024 * 1024;
+let filmBefore = null;
+function filmShow(text, kind, progress) {          // kind: "busy", "done" or "bad"
+  $("filmOut").hidden = false; $("filmText").textContent = text; $("filmOut").dataset.kind = kind;
+  $("filmProg").hidden = kind !== "busy"; $("filmProg").classList.toggle("indet", progress == null);
+  $("filmProg").firstElementChild.style.width = progress == null ? "" : `${Math.round(100 * progress)}%`;
+  $("filmDone").hidden = kind !== "done"; $("filmUndo").hidden = kind !== "done" || filmBefore == null;
+  FILM_BUTTONS.forEach((id) => $(id).disabled = kind === "busy");
+}
+function filmResult(r) {
+  const d = r.before == null ? null : Math.round(r.latency_ms - r.before);
+  if (d == null) return `Timing set to ${r.latency_ms} ms.`;
+  if (Math.abs(d) <= 10) return `The timing was right already (${Math.round(r.before)} ms, measured ${r.latency_ms} ms).`;
+  return `Timing set to ${r.latency_ms} ms. The light came ${Math.abs(d)} ms too ${d > 0 ? "late" : "early"}.`;
+}
+function filmUpload(file) {
+  if (!file) return;
+  filmBefore = null;
+  if (file.size > MAX_VIDEO) { filmShow("The video is too large. Film about 10 seconds.", "bad"); return; }
+  const x = new XMLHttpRequest();
+  x.open("POST", `/api/timing/video?k=${encodeURIComponent(token)}`);
+  x.upload.onprogress = (e) => { if (e.lengthComputable && e.loaded < e.total)
+    filmShow(`Sending the video… ${Math.round(100 * e.loaded / e.total)}%`, "busy", e.loaded / e.total); };
+  x.upload.onload = () => filmShow("Measuring the flashes and the kicks…", "busy");
+  x.onerror = () => filmShow("No connection to LSC DJ Sync. Try again.", "bad");
+  x.onload = () => {
+    let j = {}; try { j = JSON.parse(x.responseText); } catch (e) { }
+    if (x.status !== 200) { filmShow(j.error || `Error ${x.status}`, "bad"); return; }
+    filmBefore = j.before; filmShow(filmResult(j), "done");
+  };
+  filmShow("Sending the video…", "busy", 0);
+  x.send(file);
+}
+function filmSetup() {
+  const pick = (input) => {
+    if (!last || !last.settings || lastMsg === 0) { toast("Start the show on the PC first"); return; }
+    if ($("calib").getAttribute("aria-pressed") !== "true") send({ calibrate: true }, null);
+    input.value = ""; input.click();
+  };
+  $("film").onclick = () => pick($("filmCam"));
+  $("filmPick").onclick = () => { $("filmFile").value = ""; $("filmFile").click(); };
+  $("filmCam").onchange = () => filmUpload($("filmCam").files[0]);
+  $("filmFile").onchange = () => filmUpload($("filmFile").files[0]);
+  $("filmDone").onclick = () => { send({ calibrate: false }, "Back to the show"); $("filmOut").hidden = true; };
+  $("filmUndo").onclick = () => { send({ latency_ms: filmBefore }, `Back to ${Math.round(filmBefore)} ms`);
+    $("filmOut").hidden = true; };
 }
 
 async function send(cmd, okMsg = "Saved") {

@@ -3,3 +3,5 @@ numpy
 soundcard>=0.4.3
 # QR code for the dashboard link in the terminal (optional: everything works without it)
 qrcode>=7
+# ffmpeg: setting the timing with a phone video, and analyzing mp3/flac/m4a (optional: the show works without it)
+imageio-ffmpeg>=0.5
