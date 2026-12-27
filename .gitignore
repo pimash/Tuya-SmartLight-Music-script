@@ -14,6 +14,7 @@ settings.json
 lampen.json
 instellingen.json
 *.tmp
+*.before
 
 # Logs, recordings and reports
 recordings/
@@ -23,3 +24,7 @@ recordings/
 *.flac
 *.m4a
 *.lightshow.html
+
+# The built Windows program (made by GitHub Actions, see windows/)
+build/
+dist/

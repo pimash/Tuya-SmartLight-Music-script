@@ -110,6 +110,8 @@ class Server(ThreadingHTTPServer):
     """The web server. A phone or browser that drops its connection (screen locked, tab closed, wifi gone) is
     normal and stays out of the window; any other error is one line there, with the details in lsc_dj.log."""
     daemon_threads = True
+    # Windows lets two programs share a port when this is on, so a second LSC DJ Sync would not notice the first
+    allow_reuse_address = os.name != "nt"
 
     def handle_error(self, request, client_address):
         exc = sys.exc_info()[1]

@@ -7,6 +7,7 @@ import sys
 import threading
 import time
 
+from . import __version__
 from .audio import ffmpeg_exe
 from .lamps import Bulb, halt_all
 from .settings import LAMPS, OLD_LAMPS, OLD_SETTINGS, SETTINGS, load_settings
@@ -146,17 +147,25 @@ def collect(res, lamps_path=LAMPS, port=None, lamps=True, audio=True):
     """Run all checks into `res`. port=None skips the dashboard port (the app is using it itself)."""
     res.group("Software")
     py = sys.version_info
-    res.line("Python", "ok" if py >= (3, 8) else "bad",
-             f"{platform.python_version()} ({platform.architecture()[0]}) on {platform.system()} {platform.release()}"
-             + ("" if py >= (3, 8) else ". Python 3.8 or newer is needed."))
+    installed = getattr(sys, "frozen", False)              # the Windows program: Python and the packages are in it
+    if installed:
+        res.line("Program", "ok", f"LSC DJ Sync {__version__} on {platform.system()} {platform.release()}")
+    else:
+        res.line("Python", "ok" if py >= (3, 8) else "bad",
+                 f"{platform.python_version()} ({platform.architecture()[0]}) on {platform.system()} "
+                 f"{platform.release()}" + ("" if py >= (3, 8) else ". Python 3.8 or newer is needed."))
     for mod, need, hint in (("numpy", True, ""), ("tinytuya", True, ""), ("soundcard", True, "live audio"),
                             ("qrcode", False, "Optional, for the QR code of the phone remote. Installed at "
                                               "the next start when this PC is online.")):
         try:
             m = __import__(mod)
-            res.line(mod, "ok", getattr(m, "__version__", getattr(m, "version", "")) or "installed")
+            if not installed:
+                res.line(mod, "ok", getattr(m, "__version__", getattr(m, "version", "")) or "installed")
         except Exception as e:
-            if need:
+            if installed:
+                res.line(mod, "bad" if need else "warn", f"This part of the program cannot be loaded ({e!r}). "
+                                                         "Install LSC DJ Sync again.")
+            elif need:
                 res.line(mod, "bad", f"Not installed ({e.__class__.__name__}). Close LSC DJ Sync and start it "
                                      "again: it installs what is missing.")
             else:

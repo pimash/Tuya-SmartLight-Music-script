@@ -1,0 +1,85 @@
+# Builds the installer of the Windows program (LSC-DJ-Sync-Setup-<version>.exe) and tests it on Windows.
+# - Every pull request: the installer is at the bottom of the run's page, under Artifacts.
+# - After a merge into main: a new version is published as a release, with the installer (tools/release.py).
+name: windows program
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:                       # two merges shortly after each other: one release at a time
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+      - name: Install the packages
+        run: python -m pip install -r requirements.txt -r windows/requirements-build.txt
+      - name: Build the program
+        run: pyinstaller --noconfirm windows/lsc_dj_sync.spec
+      - name: Build the installer
+        shell: bash
+        run: |
+          version=$(python -c "import lscdj; print(lscdj.__version__)")
+          iscc=$(command -v iscc || echo "/c/Program Files (x86)/Inno Setup 6/ISCC.exe")
+          MSYS2_ARG_CONV_EXCL="*" "$iscc" /Q "/DAppVersion=$version" 'windows\installer.iss'
+          echo "SETUP=dist/LSC-DJ-Sync-Setup-$version.exe" >> "$GITHUB_ENV"
+          ls -l dist
+      - name: Test the installer
+        shell: bash
+        run: |
+          python -m pip install pillow
+          python windows/smoke_test.py "$SETUP" screenshots
+      - name: Show what a merge would publish
+        if: github.ref != 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PYTHONUTF8: "1"
+        run: python tools/release.py --dry-run
+      - name: Keep the installer
+        if: always() && env.SETUP != ''
+        uses: actions/upload-artifact@v7
+        with:
+          path: ${{ env.SETUP }}
+          archive: false
+          if-no-files-found: error
+      - name: Keep the screenshots
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: screenshots
+          path: screenshots
+
+  # Its own job, because only this one may write to the repository, and only on main
+  release:
+    if: github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: "*.exe"
+          path: setup
+          merge-multiple: true
+      - name: Publish new versions
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 tools/release.py "$(find setup -type f -name '*.exe')"

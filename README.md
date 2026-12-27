@@ -56,7 +56,6 @@ more lamps work too. All the details are in [The light show in detail](#the-ligh
   [step 2](#2-put-your-lamps-in-the-smart-life-app).
 - A free **Tuya developer account**, once, to get the secret key of every lamp (about 15 minutes, see
   [step 3](#3-get-the-keys-of-your-lamps)).
-- **Python 3.8 or newer** ([python.org](https://www.python.org/downloads/)).
 - The PC and the lamps on the **same network** (the lamps use 2.4 GHz wifi; the PC may use a cable).
 
 ## How it works
@@ -77,19 +76,23 @@ wifi only.
 
 ### 1. Install the program
 
-1. Download the program: on GitHub click **Code → Download ZIP**, and unzip it, for example to your Desktop.
-2. Install **Python** from [python.org](https://www.python.org/downloads/). In the first screen of the
-   installer, tick **Add python.exe to PATH**.
-3. Double-click **`start.bat`** in the program folder. The first time it installs the packages the program needs
-   (numpy, tinytuya, soundcard, qrcode and ffmpeg), which takes a minute or two. Then a window with the app opens.
+1. Download **`LSC-DJ-Sync-Setup-<version>.exe`** from the
+   [latest release](https://github.com/pimash/Tuya-SmartLight-Music-script/releases/latest) (under *Assets*).
+2. Double-click it. Windows may say *Windows protected your PC*, because the installer has no paid certificate:
+   click **More info → Run anyway**.
+3. Click **Install**. LSC DJ Sync is now in the Start menu and, if you like, on your desktop. You don't need Python
+   and no administrator password.
 
-That is the only file you ever start. Rather start it from your desktop? Click **Create desktop shortcut** on the
-**Settings** page.
+The first time, Windows asks whether LSC DJ Sync may use the network. Allow **Private networks**, otherwise your
+phone can't connect and the program can't search for lamps.
 
-A black window opens too (the shortcut keeps it minimized): that is the program itself. **Keep it open** while
-you use LSC DJ Sync. Closing it, or **Quit** in the app, stops everything. The app is a page that runs on your
-own PC; it opens in a Microsoft Edge window. Lost the window? The black window shows the link to open it
-again.
+**Did you use the version with `start.bat`?** Close it first. At its first start the program looks for that folder on
+your desktop, in Downloads and in Documents, and copies your lamps, settings and Tuya keys. A message in the app
+says which folder it used. Is the folder somewhere else? Click **Import from an earlier version…** on the
+**Settings** page. The old folder stays as it is; delete it once everything works. Your recordings stay there too
+(the Analyze page lists them), so keep its `recordings` folder if you want to keep them.
+
+**Closing the window stops the program.** While a show is running it asks first.
 
 Everything is done with buttons in the app from here on. There are five pages: **Show**, **Lamps**,
 **Analyze**, **Check** and **Settings**.
@@ -152,7 +155,7 @@ problems below).
 | Your lamps are in the LSC Smart Connect app | That account can't be linked: do step 2. |
 
 The program saves the codes in `tinytuya.json` and the keys in `devices.json` and `lamps.json`, in the
-program folder. **Keep these files to yourself**: with them anyone on your network can control your lamps.
+data folder of the program. **Keep these files to yourself**: with them anyone on your network can control your lamps.
 
 #### Adding a lamp later
 
@@ -196,7 +199,7 @@ one colour, for when you are not playing.
 
 ![The Check page: everything green, three lamps reachable with their response times](docs/images/app-check.png)
 
-The **Check** page tests Python and the packages, your settings, every lamp (reachable? key right? how
+The **Check** page tests the program, your settings, every lamp (reachable? key right? how
 fast?) and the sound, and tells you what to do about every red line. Click **Run check** before every set.
 
 ### 6. Tune the timing (once)
@@ -274,7 +277,7 @@ can also press **Drop now** and **Blackout**, [set the timing with a video](#6-t
 pause the effects.
 
 The link contains a secret code, so nobody else on the network can change your lights. The first time,
-Windows may ask whether Python may use the network: allow **Private networks**, otherwise your phone can't
+Windows may ask whether LSC DJ Sync may use the network: allow **Private networks**, otherwise your phone can't
 connect. Only the PC itself can change the lamp list, the settings files or quit the program.
 
 <br clear="right">
@@ -383,13 +386,14 @@ gliding.
 
 | Problem | What to do |
 |---|---|
-| The app window doesn't open | Open the link that the black window shows in your browser. Without Microsoft Edge or Chrome the app opens in your normal browser. |
-| *LSC DJ Sync seems to be running already* | It is still open (maybe the black window is minimised). The program opens its window again. |
+| *Smart App Control blocked an app that may be unsafe* | Some Windows 11 PCs only allow programs with a paid certificate, and then there is no *Run anyway*. Use `start.bat` instead, see [Command line](#command-line). |
+| The app opens in the browser instead of its own window | The *WebView2 Runtime* of Microsoft Edge is missing. It is part of Windows 11 and an up-to-date Windows 10; otherwise [download it from Microsoft](https://developer.microsoft.com/microsoft-edge/webview2/consumer/). Until then, stop the program with **Quit** in the app. |
+| *An earlier version of LSC DJ Sync is still running* | The version with the black window is still open. Close that window first. |
+| *Another program uses network port 8765* | Close that program, or set another port: add `"web_port": 8766` to `settings.json` in the data folder. |
 | No sound / the level stays at zero | rekordbox with ASIO: turn on **PC MASTER OUT** in rekordbox and pick that output on the Settings page. Then run the Check. |
-| Your phone can't connect | Same wifi as the PC? Allow Python on **Private networks** in the Windows firewall, and make sure Windows treats your home wifi as private: Settings > Network & internet > Wi-Fi > *your network* properties > **Private network**. Guest networks often block devices from seeing each other. |
+| Your phone can't connect | Same wifi as the PC? Allow LSC DJ Sync on **Private networks** in the Windows firewall, and make sure Windows treats your home wifi as private: Settings > Network & internet > Wi-Fi > *your network* properties > **Private network**. Guest networks often block devices from seeing each other. |
 | A lamp is not reachable | Switched on at the wall? Same network? Then click **Update IP addresses** on the Lamps page: your router may have given it a new address. A fixed IP address in your router prevents this. |
-| *Add lamp* doesn't find the lamp | It must be switched on, in Smart Life, and on the same network as this PC (not a guest network). The search listens to the lamps, so Windows must allow Python on **Private networks**, see *Your phone can't connect*. You can also type the ID, key and IP address under *Details*. |
-| Installing the packages failed | Is the PC online? Start `start.bat` again to retry. The message above the error says which package is the problem. |
+| *Add lamp* doesn't find the lamp | It must be switched on, in Smart Life, and on the same network as this PC (not a guest network). The search listens to the lamps, so Windows must allow LSC DJ Sync on **Private networks**, see *Your phone can't connect*. You can also type the ID, key and IP address under *Details*. |
 | *responds, but … key … is probably wrong* | The lamp was removed and added again in Smart Life: click **Import lamps** again. |
 | The lamps stutter | Wifi bulbs manage about 8 to 12 updates per second. Good 2.4 GHz signal helps; on the command line `--max-rate 7` sends less. |
 | The light lands between the kicks (on the "and") | The timing is too low. It is not about your internet speed: lamps need a few hundred ms to react. Tap **Film the lamps** on the phone remote, or switch on **Timing test** and click **Shift half a beat** (step 6). |
@@ -397,31 +401,35 @@ gliding.
 | *No flashes found* in the video | Film from closer, with all lamps in the picture, and dim other lights. The lamps must flash white on every beat while you film. |
 | The lamps are out of step with each other | **Run lamp test** on the Lamps page and give the faster lamps the suggested hold back value. |
 | The colours seem random | Key colours are experimental with music without a clear key: pick a fixed colour theme. |
-| `fromstring` error on Windows | Run `pip install "numpy<2"`. |
 
-Everything the program heard and did is in `lsc_dj.log` in the program folder. When something flickers that
+Everything the program heard and did is in `lsc_dj.log` in the data folder (**Open data folder** on
+the Settings page). When something flickers that
 shouldn't, the report of a recording shows a **flicker check** (brightness jumps *between* the beats, and
 lamps that had to reconnect).
 
 ## Updating
 
-1. Download the new version and unzip it.
-2. Copy everything into your program folder, but **keep your own files**: `settings.json`, `lamps.json`,
-   `devices.json`, `tinytuya.json` and the `recordings` folder (the download doesn't contain them, so
-   copying over is safe).
-3. Double-click `start.bat`. It installs new packages by itself when the new version needs them.
+Close LSC DJ Sync, download the new installer from the
+[latest release](https://github.com/pimash/Tuya-SmartLight-Music-script/releases/latest) and run it. It replaces the
+program and never touches your lamps, settings, keys and recordings: those are in a folder of their own,
+`%LOCALAPPDATA%\LSC DJ Sync` (**Open data folder** on the Settings page).
 
-**Coming from 2.3.0 or older?** `install.bat`, `check.bat`, `calibrate.bat` and `analyze.bat` are gone: everything they
-did is in the app. You can delete them from your program folder.
+**Removing it:** Windows Settings → Apps → LSC DJ Sync → Uninstall. It asks whether your lamps, settings and keys must
+go too. Your recordings are always kept.
 
-**Coming from 1.0.0?** Your `instellingen.json` and `lampen.json` are taken over automatically into
-`settings.json` and `lamps.json` the first time. The saved latency is corrected for a bug in 1.0.0 (it shifted
+**Coming from the version with `start.bat`?** See [step 1](#1-install-the-program).
+
+**Coming from 1.0.0?** Your `instellingen.json` and `lampen.json` are converted into `settings.json` and
+`lamps.json`. The saved latency is corrected for a bug in 1.0.0 (it shifted
 the light 25 ms earlier after every session), so the timing is what you had at the end of your last session.
 The old files are left alone; delete them once everything works.
 
 ## Command line
 
-Everything in the app can also be done with commands, for example to start the show without the window:
+Everything in the app can also be done with commands, for example to start the show without the window. The installed
+program has no commands: for these you need Python 3.8 or newer ([python.org](https://www.python.org/downloads/), tick
+*Add python.exe to PATH*) and the source code (on GitHub: **Code → Download ZIP**). `start.bat` in that folder installs
+the packages and opens the app. Run this way, the program keeps its files in its own folder.
 
 | Command | What |
 |---|---|
@@ -492,13 +500,23 @@ The code is in the `lscdj` package; `lsc_dj.py` only starts it (`python -m lscdj
 | `report.py`, `web/report.html` | set analysis and HTML report |
 | `discover.py`, `tuya.py` | searching, adding and removing lamps, following changed IP addresses; getting the lamps from the Tuya cloud |
 | `video_timing.py` | the timing from a phone video: finds the sound back, measures the flashes |
-| `packages.py` | installs what `requirements.txt` asks for when the app starts (standard library only) |
+| `desktop.py`, `takeover.py` | the installed Windows program: its window, data folder, second start; copying the lamps and settings of an earlier version |
+| `packages.py` | with `start.bat`: installs what `requirements.txt` asks for when the app starts (standard library only) |
 | `checks.py`, `live.py` | the check and lamp test, live settings |
 | `cli.py`, `settings.py`, `rekordbox.py` | commands, settings files, rkbx_link OSC |
 
 The app only accepts changes from the PC itself (and every request needs the secret code); the phone gets
 the live dashboard. The cloud is only contacted when you click *Import lamps*, and when a search for lamps finds
 a new device without a key while the Access ID and Secret are saved.
+
+**The Windows program** is made by GitHub Actions (`.github/workflows/windows-program.yml`) from the files in
+`windows/`: PyInstaller puts Python, the packages and the program in one folder, and Inno Setup makes the installer.
+`windows/smoke_test.py` then installs it on a clean Windows machine, uses it (window, fake lamp, show, analysis, closing)
+and removes it again. The installer of every pull request is on the page of its run, under *Artifacts*. **Every new
+version gets a release by itself**: after a merge into main, `tools/release.py` publishes the versions (in
+`lscdj/__init__.py`) that have no release yet, with their chapter of `CHANGELOG.md` and the installer. A new package goes
+in `requirements.txt`; when it brings files that PyInstaller doesn't find by itself, add them in
+`windows/lsc_dj_sync.spec`.
 
 Tests (no lamps or audio device needed; they use synthetic DJ tracks with known beats and drops from
 `tests/synth.py`, simulated lamps, made-up phone videos of them (`tests/film.py`), a fake lamp that speaks the Tuya

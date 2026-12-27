@@ -21,6 +21,7 @@ from . import runtime
 from .runtime import log
 
 WAV_EXT = (".wav", ".wave")
+NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)     # Windows: no black window for ffmpeg
 
 
 # --------------------------------------------------------------------------
@@ -140,7 +141,8 @@ class FfmpegFile:
         try:
             out = subprocess.run([probe, "-v", "error", "-show_entries", "format=duration", "-of",
                                   "default=noprint_wrappers=1:nokey=1", self.path],
-                                 capture_output=True, text=True, timeout=30).stdout.strip()
+                                 capture_output=True, text=True, timeout=30,
+                                 creationflags=NO_WINDOW).stdout.strip()
             return float(out)
         except Exception:
             return None
@@ -158,7 +160,7 @@ class FfmpegFile:
     def chunks(self, frames=65536):
         cmd = [self.exe, "-v", "error", "-nostdin", "-i", self.path, "-f", "f32le", "-ac", "1",
                "-ar", str(self.sr), "-"]
-        p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, creationflags=NO_WINDOW)
         try:
             step = frames * 4
             while True:
