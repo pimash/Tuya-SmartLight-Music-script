@@ -164,3 +164,13 @@ def test_both_pages_have_the_half_beat_button():
             html = f.read()
         assert 'id="halfBeat"' in html and "latency_half_beat: true" in html, page
     assert validate({"latency_half_beat": True}) == {"latency_half_beat": True}
+
+
+def test_a_refused_video_gets_its_answer(dash):
+    """The answer has to arrive, also when the phone is still sending a big video."""
+    video = b"x" * 20_000_000
+    code, j = post(dash, "/api/timing/video?k=wrong", None, raw=video)
+    assert code == 403
+    with dash.video_lock:                                                 # another video is being measured
+        code, j = post(dash, f"/api/timing/video?k={TOKEN}", None, raw=video)
+    assert code == 409 and "Another video" in j["error"]
