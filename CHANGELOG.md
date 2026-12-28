@@ -1,6 +1,6 @@
 # Changelog
 
-## 3.2.0 (2026-12-28)
+## 3.2.1 (2026-12-28)
 
 **New**
 - **rekordbox**: the show uses the beat grids, phrases, waveforms and cues of your own rekordbox library. The program
@@ -19,6 +19,8 @@
 **Fixed**
 - With loud, busy music the program could hold on to a wrong tempo, for example 175 instead of 131 BPM. The light was
   then off the beat, and drops were missed. Now it notices this within seconds and corrects the tempo.
+- When a timing video is refused, for example because another one is being measured, the phone now shows why. It could
+  say *No connection to LSC DJ Sync* instead.
 
 ## 3.1.0 (2026-12-28)
 
