@@ -108,7 +108,8 @@ def test_download(github):
     assert os.listdir("update") == []
 
 
-@pytest.mark.parametrize("wrong", [SETUP[:-1], SETUP + b"x", SETUP[:-1] + b"x", b""])
+@pytest.mark.parametrize("wrong", [SETUP[:-1], SETUP + b"x", SETUP[:-1] + b"x", b""],
+                         ids=["too short", "too long", "changed", "empty"])      # Windows allows no long names here
 def test_a_damaged_download_is_never_kept(github, wrong):
     github.release("3.1.0", setup=SETUP)
     github.files["/LSC-DJ-Sync-Setup-3.1.0.exe"] = wrong
