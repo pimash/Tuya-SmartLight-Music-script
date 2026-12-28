@@ -1,5 +1,25 @@
 # Changelog
 
+## 3.2.0 (2026-12-28)
+
+**New**
+- **rekordbox**: the show uses the beat grids, phrases, waveforms and cues of your own rekordbox library. The program
+  recognizes which track is playing and where it is, so it knows where the drop is before it comes: the light is there
+  on the beat of the drop, breakdowns and buildups start where they really start, and beats and bars are those of
+  rekordbox.
+- The new page **rekordbox** reads your library (about a minute the first time, after that only what changed) and shows
+  the track that is playing, its position and the next drop. The Show page, the phone remote and the analysis of a
+  recording show the tracks too.
+- A hot cue or memory cue named `drop` or `no drop` corrects a drop.
+- Your library is only read, never changed, and rekordbox may be open. **Use rekordbox** on the page switches it off
+  (`--no-rekordbox` for the commands).
+- rekordbox doesn't tell other programs what is on the decks. Recognizing a track by its sound takes 10 to 30 seconds;
+  until then, and for tracks that are not in your library, the show follows the sound as before.
+
+**Fixed**
+- With loud, busy music the program could hold on to a wrong tempo, for example 175 instead of 131 BPM. The light was
+  then off the beat, and drops were missed. Now it notices this within seconds and corrects the tempo.
+
 ## 3.0.0 (2026-12-28)
 
 **New**

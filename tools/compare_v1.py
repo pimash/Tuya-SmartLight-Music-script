@@ -85,7 +85,8 @@ def compare(v1, x, name, n_lamps=3, style="mix", block=512):
     sh0 = v1.Show(n_lamps, 10.0)
     sh0.phrase_len = 8
     sh0.stijl = style
-    eng = Engine(44100, block, n_lamps, 100.0, style=STYLE[style], now=0.0, log_events=False)
+    eng = Engine(44100, block, n_lamps, 100.0, style=STYLE[style], now=0.0, log_events=False,
+                 classic=True)
     frames = 0
     for i in range(0, len(x) - block, block):
         blk = x[i:i + block]

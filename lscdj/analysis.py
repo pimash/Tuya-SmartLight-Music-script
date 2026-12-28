@@ -8,6 +8,7 @@ from collections import deque
 
 import numpy as np
 
+from .envelope import LiveWave, tempo
 from .util import clip
 
 KS_MAJ = np.array([6.35, 2.23, 3.48, 2.33, 4.38, 4.09, 2.52, 5.19, 2.39, 3.66, 2.29, 2.88])
@@ -105,8 +106,13 @@ class _Frame:
 
 
 class Analyzer:
-    def __init__(self, sr=44100, block=512, sensitivity=1.0, lead=0.10, phrase=8, use_key=True):
+    def __init__(self, sr=44100, block=512, sensitivity=1.0, lead=0.10, phrase=8, use_key=True, classic=False):
+        """classic: exactly as v1.0.0, without the second opinion about the tempo (tools/compare_v1.py)."""
         self.sr, self.block = sr, block
+        self.classic = classic
+        self.wave = LiveWave(sr, keep=20.0)
+        self.wave_check = 0.0
+        self.wave_bpm = deque(maxlen=4)          # the tempo of the envelope, measured every second
         self.phrase = phrase
         self.use_key = use_key
         self.sens = sensitivity
@@ -370,6 +376,8 @@ class Analyzer:
     def process(self, x):
         """Process one audio block and return a dict describing what is happening in the music now."""
         f = _Frame()
+        if not self.classic:
+            self.wave.feed(x)
         self.t += len(x) / self.sr
         self.frame += 1
         f.t = self.t
@@ -381,6 +389,8 @@ class Analyzer:
         self._detect_kick(f)
         self._detect_onset(f)
         self._update_tempo(f)
+        if not self.classic:
+            self._check_tempo(f)
         self._track_kick_peak(f)
         self._update_context(f)
         self._update_chroma(f)
@@ -553,6 +563,29 @@ class Analyzer:
             self.tempo_stable = self.tempo_stable + 1 if abs(self.bpm - self.tempo_anchor) / self.tempo_anchor < 0.02 else 0
             if self.tempo_stable > 50:
                 self.tempo_locked = True
+
+    def _check_tempo(self, f):
+        """Counting kicks can lock on to a wrong tempo (a bassline at 4/3 of it). The repetition in the envelope of
+        the last 14 s is a second opinion that hardly ever makes that mistake: if it says something else than
+        the kicks four seconds in a row, it is right. Half and double tempo are left to the kicks."""
+        if self.wave.seconds - self.wave_check < 1.0 or self.wave.seconds < 9.0:
+            return
+        self.wave_check = self.wave.seconds
+        found = tempo(self.wave.last(14), count=1) if not f.silent else []
+        if not found or (self.wave_bpm and abs(found[0] / self.wave_bpm[-1] - 1.0) > 0.02):
+            self.wave_bpm.clear()
+        self.wave_bpm.extend(found)
+        if len(self.wave_bpm) < 4 or not self.bpm:
+            return
+        bpm = self.wave_bpm[-1]
+        if all(abs(self.bpm * k / bpm - 1.0) > 0.04 for k in (0.5, 1.0, 2.0)):
+            self.bpm = self.tempo_anchor = bpm
+            self.tempo_cand = None
+            self.tempo_stable = 0
+            self.tempo_locked = False
+            if self.clock.period:
+                self.clock.period = 60.0 / bpm
+            self.grid_str.clear()                # which kicks were 'on the beat' has to be found out again
 
     def _track_kick_peak(self, f):
         """Peak bass level per kick (for the drop after a kick roll)."""
@@ -1066,6 +1099,7 @@ class Analyzer:
             "section": f.section, "kick_return": f.kick_return,
             "drop_kind": self.drop_kind if f.drop else "", "lowbass_len": self.lowbass_len if f.drop else 0.0,
             "manual_drop": f.manual,
+            "bass_level": eb / self.groove_bass if self.groove_bass else 0.0,      # 1 = the bass of the groove
             "rms": f.rms,
             "tick_eta": (max(0.0, self.clock.next_t - self.lead - t)
                          if (self.clock.period and self.clock.next_t is not None) else None),

@@ -19,6 +19,7 @@ from ctypes import wintypes
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path[:0] = [ROOT, os.path.join(ROOT, "tests")]
 
+import fake_rekordbox                          # noqa: E402
 import synth                                   # noqa: E402
 from fake_lamp import FakeLamp                 # noqa: E402
 from lscdj import __version__, desktop         # noqa: E402
@@ -188,6 +189,21 @@ def main(setup, shots):
     job = api.job("analyze", {"path": flac})                 # read with the ffmpeg that is in the program
     assert job["result"]["summary"]["drops"] >= 1, job["result"]
 
+    step("rekordbox: reading the library and recognizing a track")
+    assert not api.get("/api/rekordbox")["found"]
+    music, info = fake_rekordbox.track(1)
+    library = fake_rekordbox.Library(os.path.join(os.environ["APPDATA"], "Pioneer", "rekordbox"))
+    library.add("1001", "Track 1", music, info, fake_rekordbox.PHRASES)
+    library.save()
+    job = api.job("rekordbox")
+    assert job["result"]["ready"] == 1 and os.path.isfile(os.path.join(DATA, "rekordbox_index.npz")), job
+    track = os.path.join(old, "track.wav")
+    synth.write_wav(track, music)
+    job = api.job("analyze", {"path": track})
+    assert job["result"]["summary"]["tracks"] == ["Test - Track 1"], job["result"]
+    print("drops:", job["result"]["summary"]["drop_times"], "in", job["seconds"], "s")
+    library.close()
+
     step("a second start shows the same window")
     user32.ShowWindow(window, 6)                             # minimised
     wait("the window is minimised", lambda: user32.IsIconic(window))
@@ -241,6 +257,7 @@ def main(setup, shots):
     assert os.path.isfile(os.path.join(DATA, "lamps.json")) and os.path.isfile(os.path.join(DATA, "settings.json"))
     assert os.path.isfile(os.path.join(old, "lamps.json")), "the earlier version was changed"
     shutil.rmtree(os.path.dirname(old))
+    shutil.rmtree(library.folder)
     print("\nEverything works.")
 
 

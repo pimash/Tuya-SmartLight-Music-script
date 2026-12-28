@@ -25,6 +25,9 @@ recordings/
 *.m4a
 *.lightshow.html
 
+# What the program read from the rekordbox library
+rekordbox_index.npz
+
 # The built Windows program (made by GitHub Actions, see windows/)
 build/
 dist/

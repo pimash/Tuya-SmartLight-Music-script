@@ -152,6 +152,8 @@
       <h2>Music</h2>
       <div class="row"><span class="chip" id="mode">--</span><span class="fx" id="fx"></span></div>
       <div class="kv">
+        <span class="rbk" hidden>Track</span><b class="rbk" id="trkName" hidden></b>
+        <span class="rbk" hidden>Next drop</span><b class="rbk" id="trkDrop" hidden></b>
         <span>Key</span><b id="key">--</b>
         <span>Level</span><b id="level">--</b>
         <span>Energy</span><div class="bar"><div id="energy"></div></div>
@@ -414,6 +416,13 @@ function render(s) {
   mode.textContent = modeText(s); mode.className = `chip m-${s.mode}`;
   $("fx").textContent = fxText(s.fx);
   $("key").textContent = s.key || "--";
+  const trk = s.rekordbox && s.rekordbox.active && s.rekordbox.track;
+  document.querySelectorAll(".rbk").forEach((e) => e.hidden = !trk);
+  if (trk) {
+    const bars = Math.ceil((trk.drop_in || 0) / 4);
+    $("trkName").textContent = [trk.artist, trk.title].filter(Boolean).join(" - ");
+    $("trkDrop").textContent = trk.drop_in == null ? "None left in this track" : `In ${bars} bar${bars === 1 ? "" : "s"}`;
+  }
   $("level").textContent = LEVEL_TEXT[s.level] || s.level || "--";
   $("energy").style.width = `${Math.round(100 * Math.max(0, Math.min(1, s.energy)))}%`;
   const dots = $("beats").children;

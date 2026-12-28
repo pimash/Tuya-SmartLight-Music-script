@@ -32,17 +32,19 @@ class Cancelled(Exception):
 
 
 def analyze_file(path, n_lamps=3, style="mix", theme="auto", max_brightness=1.0, phrase=8, use_key=True,
-                 sens=1.0, rate=20.0, block=512, progress=True, on_progress=None, stop=None):
+                 sens=1.0, rate=20.0, block=512, progress=True, on_progress=None, stop=None, rekordbox=None):
     """Process an audio file. Returns a dict with time series, events and metadata.
 
     on_progress(seconds done, total seconds or None) is called a few times per second;
-    setting the `stop` event raises Cancelled.
+    setting the `stop` event raises Cancelled. rekordbox = settings for the rekordbox library ("rekordbox",
+    "rekordbox_folder", as in settings.json); None = from the sound alone.
     """
     af = open_audio_file(path)
     sr = af.sr
+    rbx = _rekordbox(rekordbox, sr, phrase, use_key) if rekordbox is not None else None
     runtime.set_logging(False)            # the analysis does not write to the live show's log
     eng = Engine(sr, block, n_lamps, latency_ms=0.0, style=style, theme=theme, max_brightness=max_brightness,
-                 phrase=phrase, use_key=use_key, sens=sens, now=0.0, max_events=None, log_events=False)
+                 phrase=phrase, use_key=use_key, sens=sens, rbx=rbx, now=0.0, max_events=None, log_events=False)
     dur_est = getattr(af, "duration", None)
     cols, modes, intensity, energy, loudness, bpm, kick = [], [], [], [], [], [], []
     fx, keys, beats = [], [], []
@@ -64,7 +66,7 @@ def analyze_file(path, n_lamps=3, style="mix", theme="auto", max_brightness=1.0,
             ev, out = res
             if ev["tick"]:
                 # where the program expects this beat (the light is sent 'lead' earlier)
-                bt = eng.an.clock.last_fired
+                bt = ev["t"] + eng.an.lead if eng.rbx_on else eng.an.clock.last_fired
                 if bt is None or abs(bt - ev["t"]) > 0.5:
                     bt = ev["t"]
                 beats.append(int(round(max(0.0, bt) * 1000.0)) * 2 + (1 if ev["downbeat"] else 0))
@@ -101,6 +103,8 @@ def analyze_file(path, n_lamps=3, style="mix", theme="auto", max_brightness=1.0,
                     raise Cancelled()
     finally:
         runtime.set_logging(True)
+        if rbx is not None:
+            rbx.close()
     elapsed = time.perf_counter() - t0
     duration = k * block / sr
     if progress:
@@ -110,7 +114,7 @@ def analyze_file(path, n_lamps=3, style="mix", theme="auto", max_brightness=1.0,
         "meta": {"file": os.path.basename(path), "path": os.path.abspath(path), "duration": round(duration, 2),
                  "rate": rate, "lamps": n_lamps, "version": __version__, "style": eng.show.style,
                  "theme": eng.show.theme, "made": time.strftime("%Y-%m-%d %H:%M"),
-                 "elapsed": round(elapsed, 1), "speed": round(duration / max(elapsed, 1e-6), 1)},
+                 "rekordbox": rbx is not None, "elapsed": round(elapsed, 1), "speed": round(duration / max(elapsed, 1e-6), 1)},
         "colors": np.array(cols, np.uint8), "mode": np.array(modes, np.uint8),
         "intensity": np.array(intensity, np.uint8), "energy": np.array(energy, np.uint8),
         "loudness": np.array(loudness, np.uint8), "bpm": np.array(bpm, np.uint16), "kick": np.array(kick, np.uint8),
@@ -118,6 +122,19 @@ def analyze_file(path, n_lamps=3, style="mix", theme="auto", max_brightness=1.0,
         "events": list(eng.events), "fx": fx, "keys": keys,
         "jumps": dict(eng.show.jumps), "offbeats": dict(eng.show.offbeats), "errors": eng.errors,
     }
+
+
+def _rekordbox(cfg, sr, phrase, use_key):
+    """The rekordbox library for an analysis, or None when it is off or can't be used."""
+    from .rekordbox_db import LibraryError
+    from .rekordbox_sync import from_settings
+    sync = from_settings(cfg, sr, phrase=phrase, use_key=use_key, threaded=False)
+    try:
+        if sync is not None:
+            sync.prepare()
+        return sync
+    except (LibraryError, OSError, ValueError):
+        return None
 
 
 def _progress(t, total, elapsed):
@@ -166,11 +183,12 @@ def summarize(res):
         if prev in (1, 3) and m == 0:
             breakdowns += 1
         prev = m
+    tracks = [e["text"].split(": ", 1)[-1] for e in ev if e["kind"] == "track"]
     lv = np.bincount(res["intensity"], minlength=3) / n * 100.0
     return {
         "duration": dur, "tempo": tempo, "keys": top_keys, "time_per_part": share,
         "drops": len(drops), "drop_times": [d["t"] for d in drops], "drops_cancelled": len(cancels),
-        "buildups": len(buildups), "breakdowns": breakdowns,
+        "buildups": len(buildups), "breakdowns": breakdowns, "tracks": tracks,
         "levels": {LEVEL_NAMES[i]: round(float(lv[i]), 1) for i in range(3)},
         "flicker": sum(res["jumps"].values()), "flicker_per_effect": res["jumps"],
         "offbeat_accents": sum(res["offbeats"].values()),
@@ -199,6 +217,10 @@ def print_summary(res, summ):
         print(f"               {summ['drops_cancelled']} cancelled (single bass hit)")
     print(f"  Buildups     {summ['buildups']}")
     print(f"  Breakdowns   {summ['breakdowns']}")
+    if m.get("rekordbox"):
+        print(f"  rekordbox    {len(summ['tracks'])} track(s) recognized")
+        for name in summ["tracks"][:40]:
+            print(f"               {name}")
     if summ["flicker"]:
         per = ", ".join(f"{k} {v}x" for k, v in sorted(summ["flicker_per_effect"].items(), key=lambda x: -x[1])[:4])
         print(f"  Flicker      {summ['flicker']}x between the beats ({per})")
@@ -302,7 +324,8 @@ def _html_escape(s):
 
 
 def make_report(path, n_lamps=3, style="mix", theme="auto", max_brightness=1.0, phrase=8, use_key=True,
-                sens=1.0, report_path=None, marks_path=None, progress=False, on_progress=None, stop=None):
+                sens=1.0, report_path=None, marks_path=None, progress=False, on_progress=None, stop=None,
+                rekordbox=None):
     """Analyze a recording and write its HTML report. Returns (res, summ, report path, marks score or None).
 
     Marks (missed/false drops from an earlier report) are read from marks_path, or from
@@ -313,7 +336,7 @@ def make_report(path, n_lamps=3, style="mix", theme="auto", max_brightness=1.0, 
     marks = load_marks(mp) if os.path.exists(mp) else None
     res = analyze_file(path, n_lamps=n_lamps, style=style, theme=theme, max_brightness=max_brightness,
                        phrase=phrase, use_key=use_key, sens=sens, progress=progress, on_progress=on_progress,
-                       stop=stop)
+                       stop=stop, rekordbox=rekordbox)
     if res["meta"]["duration"] < 1.0:
         raise AudioFileError("the file is (almost) empty")
     summ = summarize(res)
@@ -340,7 +363,7 @@ def cmd_analyze(args):
         res, summ, out, sc = make_report(args.file, n_lamps=n_lamps, style=style, theme=theme,
                                          max_brightness=maxb, phrase=args.phrase, use_key=not args.no_key,
                                          sens=args.sens, report_path=args.report, marks_path=args.marks,
-                                         progress=True)
+                                         progress=True, rekordbox=None if args.no_rekordbox else cfg)
     except AudioFileError as e:
         sys.exit(f"Cannot read {args.file}: {e}")
     except KeyboardInterrupt:
