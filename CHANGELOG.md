@@ -1,5 +1,14 @@
 # Changelog
 
+## 3.1.0 (2026-12-28)
+
+**New**
+- **Check for updates** on the Settings page looks on GitHub for a newer version and shows what is new in it.
+  **Install update** downloads it, closes the program, installs it and opens the program again. Your lamps, settings, keys
+  and recordings stay as they are. The download is only used when it is exactly the file of the release.
+
+This version is the last one to install by hand: 3.0.0 doesn't have the button yet.
+
 ## 3.0.0 (2026-12-28)
 
 **New**

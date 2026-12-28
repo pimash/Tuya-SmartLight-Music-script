@@ -16,7 +16,7 @@ import time
 import urllib.error
 import urllib.request
 
-from . import __version__, app as appmod, runtime, takeover
+from . import __version__, app as appmod, runtime, takeover, updates
 from .runtime import log
 from .settings import load_settings, migrate, web_token
 
@@ -326,6 +326,7 @@ def run():
     if app is None:
         return
     log(f"=== {NAME} {__version__} started on port {app.port} ===")
+    updates.clean_up()
     app.installed = True
     app.taken_over = taken
     try:
