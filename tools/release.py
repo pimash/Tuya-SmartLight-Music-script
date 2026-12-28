@@ -3,7 +3,8 @@
 
 GitHub Actions runs this after every merge into main (.github/workflows/windows-program.yml). It looks at the versions
 in lscdj/__init__.py that are newer than the newest release, and publishes each of them with its chapter of CHANGELOG.md.
-The current version also gets the installer. Nothing new: nothing happens.
+The current version also gets the installer. A release is named after its version (V3.1.0) and nothing else; releases that
+still have the long name from before get the short one. Nothing new: nothing happens.
 
   python tools/release.py --dry-run                          -> only show what would be published
   python tools/release.py LSC-DJ-Sync-Setup-3.0.0.exe        -> publish (needs the `gh` command and GH_TOKEN)
@@ -16,7 +17,7 @@ import sys
 import tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-TITLE = "V{} Tuya SmartLight Music Script"
+OLD_NAME = re.compile(r"([Vv]?\d+\.\d+\.\d+) Tuya SmartLight Music Script")
 
 
 def run(*cmd):
@@ -62,21 +63,28 @@ def notes(changelog, version):
     return "# Changelog\n\n" + "\n".join(lines) + "\n"
 
 
+def to_rename(releases):
+    """{tag: new name} for the releases that still have the long name. Any other name was chosen by hand and stays."""
+    old = {r["tagName"]: OLD_NAME.fullmatch(r["name"].strip()) for r in releases}
+    return {tag: m.group(1) for tag, m in old.items() if m}
+
+
 def publish(version, sha, body, installer, latest):
     with tempfile.TemporaryDirectory() as folder:
         path = os.path.join(folder, "notes.md")
         with open(path, "w", encoding="utf-8") as f:
             f.write(body)
         run("gh", "release", "create", "V" + version, *([installer] if installer else []), "--target", sha,
-            "--title", TITLE.format(version), "--notes-file", path, f"--latest={'true' if latest else 'false'}")
+            "--title", "V" + version, "--notes-file", path, f"--latest={'true' if latest else 'false'}")
 
 
 def main(args):
     dry = "--dry-run" in args
     installer = next((a for a in args if not a.startswith("--")), None)
     history = versions_in_history()
+    releases = json.loads(run("gh", "release", "list", "--limit", "200", "--json", "tagName,name"))
     released = {}
-    for r in json.loads(run("gh", "release", "list", "--limit", "200", "--json", "tagName")):
+    for r in releases:
         m = re.fullmatch(r"[Vv]?(\d+\.\d+\.\d+)", r["tagName"])
         if m:
             released[m.group(1)] = r["tagName"]
@@ -86,6 +94,15 @@ def main(args):
     todo = to_publish(history, released)
     print("Newest release:", max(released, key=numbers, default="none"), "- to publish:", ", ".join(todo) or "nothing")
     failed = []
+    for tag, name in to_rename(releases).items():
+        print(f"Rename {tag} to {name!r}")
+        if dry:
+            continue
+        try:
+            run("gh", "release", "edit", tag, "--title", name)
+        except subprocess.CalledProcessError as e:           # a name is no reason to hold up a new version
+            print(f"{tag} was not renamed: {e}")
+            failed.append(tag + " (name)")
     for v in todo:
         body = notes(changelog, v)
         print(f"\n===== V{v} at {history[v][:7]}" + (f" with {installer}" if v == current and installer else "") + f"\n{body}")
@@ -103,7 +120,7 @@ def main(args):
             run("gh", "release", "upload", released[current], installer)
             print("The installer was added to", released[current])
     if failed:
-        raise SystemExit("Not published: " + ", ".join(failed))
+        raise SystemExit("Failed: " + ", ".join(failed))
 
 
 if __name__ == "__main__":
