@@ -96,7 +96,7 @@ says which folder it used. Is the folder somewhere else? Click **Import from an 
 
 **Closing the window stops the program.** While a show is running it asks first.
 
-Everything is done with buttons in the app from here on. There are five pages: **Show**, **Lamps**,
+Everything is done with buttons in the app from here on. There are six pages: **Show**, **Lamps**, **rekordbox**,
 **Analyze**, **Check** and **Settings**.
 
 ### 2. Put your lamps in the Smart Life app
