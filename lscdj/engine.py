@@ -15,7 +15,8 @@ from .util import clip, hsv_to_hex, lerp_hue
 PAUSE_COLOUR = (30.0, 0.45, 0.6)     # 'normal light': warm, whitish, calm
 MODE_NAMES = {"ambient": "quiet part", "groove": "groove", "buildup": "buildup", "drop": "drop",
               "silence": "silence", "calibrate": "calibrating"}
-DROP_KIND_NAMES = {"buildup": "after buildup", "return": "bass back after breakdown", "manual": "Drop now"}
+DROP_KIND_NAMES = {"buildup": "after buildup", "return": "bass back after breakdown", "manual": "Drop now",
+                   "rekordbox": "rekordbox"}
 MAX_LATENCY_MS = 425.0
 
 
@@ -68,9 +69,9 @@ def lead_to_latency(lead):
 class Engine:
     def __init__(self, sr, block, n_lamps, latency_ms=100.0, *, max_rate=10.0, safe=False, phrase=8,
                  use_key=True, sens=1.0, style="mix", theme="auto", max_brightness=1.0, rbx=None, now=0.0,
-                 max_events=400, log_events=True):
+                 max_events=400, log_events=True, classic=False):
         self.an = Analyzer(sr=sr, block=block, sensitivity=sens, lead=latency_to_lead(latency_ms),
-                           phrase=phrase, use_key=use_key)
+                           phrase=phrase, use_key=use_key, classic=classic)
         self.show = Show(n_lamps, max_rate, safe=safe, now=now)
         self.show.phrase_len = phrase
         self.show.style = style if style in STYLES else "mix"
@@ -94,6 +95,7 @@ class Engine:
         self.out = [(0.0, 0.0, 0.0)] * n_lamps
         self._prev_mode = None
         self._prev_fx = ""
+        self._prev_track = ""
         self._last_bpm_log = -99.0
         self._now = now
 
@@ -178,6 +180,8 @@ class Engine:
             if self.memory is not None:
                 self.memory.add(block, None, self)
             return None
+        if self.rbx is not None and hasattr(self.rbx, "feed"):      # RekordboxSync listens too
+            self.rbx.feed(block, ev["t"])
         self.rbx_on = bool(self.rbx and self.rbx.apply(ev, now, self.an.lead))
         try:
             if self.memory is not None:
@@ -228,6 +232,10 @@ class Engine:
         t = ev["t"]
         sh = self.show
         mode = sh.mode
+        track = getattr(self.rbx, "title", "") if self.rbx_on else ""
+        if track and track != self._prev_track:
+            self._prev_track = track
+            self.note(t, "track", f"track: {track}")
         if ev["drop"]:
             kind = DROP_KIND_NAMES.get(ev.get("drop_kind"), ev.get("drop_kind") or "")
             gone = "" if ev.get("manual_drop") else f"bass was gone for {ev.get('lowbass_len', 0):.1f} s, "
@@ -271,6 +279,8 @@ class Engine:
             "lamps": lamps, "rbx": self.rbx_on, "errors": self.errors,
             "settings": self.settings(), "events": list(self.events)[-15:],
         }
+        if hasattr(self.rbx, "info"):
+            snap["rekordbox"] = self.rbx.info()
         if extra:
             snap.update(extra)
         return snap

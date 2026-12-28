@@ -128,6 +128,7 @@
   .bar { height: 8px; border-radius: 99px; background: #232938; overflow: hidden; }
   .bar > div { height: 100%; width: 0; background: linear-gradient(90deg, #4f7cff, #22c55e, #f59e0b, #ef4444);
     background-size: 300px 100%; transition: width 120ms linear; }
+  .bar > span { display: block; height: 100%; width: 0; background: var(--accent); transition: width 400ms linear; }
   .dots { display: flex; gap: 7px; }
   .dots i { width: 14px; height: 14px; border-radius: 50%; background: #262c3b; transition: background 60ms; }
   .dots i.on { background: var(--accent); box-shadow: 0 0 10px var(--accent); }
@@ -273,6 +274,7 @@
     <nav id="nav">
       <button data-page="show"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M10 8.5v7l6-3.5z" fill="currentColor" stroke="none"/></svg>Show</button>
       <button data-page="lamps"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2V16h5v-.1c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z"/></svg>Lamps</button>
+      <button data-page="rekordbox"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/><path d="M12 6a6 6 0 0 1 6 6"/></svg>rekordbox</button>
       <button data-page="analyze"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12h3l3-7 4 14 3-7h5"/></svg>Analyze</button>
       <button data-page="check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 6 9 17l-5-5"/></svg>Check</button>
       <button data-page="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Settings</button>
@@ -315,6 +317,8 @@
             <div class="row"><span class="chip" id="mode">--</span><span class="fx" id="fx"></span>
               <span style="margin-left:auto" class="big"><span id="bpm">--</span><small>BPM</small></span></div>
             <div class="kv">
+              <span class="rbk" hidden>Track</span><b class="rbk" id="trkName" hidden></b>
+              <span class="rbk" hidden>Next drop</span><b class="rbk" id="trkDrop" hidden></b>
               <span>Key</span><b id="key">--</b>
               <span>Level</span><b id="level">--</b>
               <span>Energy</span><div class="bar"><div id="energy"></div></div>
@@ -520,6 +524,84 @@
         <table id="recTable" hidden><thead><tr><th>File</th><th>Date</th><th>Length</th><th>Size</th><th></th></tr></thead>
           <tbody id="recRows"></tbody></table>
       </section>
+    </section>
+
+    <!-- ============================ REKORDBOX ============================ -->
+    <section class="page" id="page-rekordbox" hidden>
+      <div class="pagehead"><h1>rekordbox</h1>
+        <p>The show uses the beat grids, phrases and waveforms of your own rekordbox library. It then knows where the
+          drops of a track are, so the light is there on the beat of the drop instead of just after it.</p></div>
+      <div class="grid" style="margin-top:0">
+        <section class="card">
+          <h2>Library</h2>
+          <div class="toggle" style="margin-top:0"><div class="t">Use rekordbox<small>Off: the show follows the sound
+            only. A change applies from the next show.</small></div>
+            <button class="switch" id="rbOn" aria-pressed="true" aria-label="Use rekordbox"></button></div>
+          <p class="hint" id="rbWait" style="margin-top:14px">Looking for your library…</p>
+          <div class="kv" id="rbStats" hidden>
+            <span>Ready for the show</span><b id="rbReady"></b>
+            <span>New or changed</span><b id="rbNew"></b>
+            <span>Not analyzed</span><b id="rbMissing"></b>
+            <span>Folder</span><span id="rbFolder" style="word-break:break-all"></span>
+          </div>
+          <p class="hint" id="rbMissingHint" hidden>To use the tracks that are not analyzed too, let rekordbox analyze
+            them, with the beat grid and the phrases. Then read the library again.</p>
+          <div class="err" id="rbErr" hidden></div>
+          <div class="row" style="margin-top:14px"><button class="primary" id="rbRead" disabled>Read library</button>
+            <button id="rbStop" hidden>Cancel</button><span class="hint" id="rbPct"></span></div>
+          <div class="progress" id="rbProg" hidden><div></div></div>
+          <p class="hint" style="margin-top:10px">The first time takes about a minute. After that only new and changed tracks are read, also by
+            itself at the start of a show.</p>
+          <div id="rbFolderRow" hidden>
+            <label class="field" for="rbFolderIn"><span>Folder with rekordbox's library (master.db)</span></label>
+            <div class="row" style="flex-wrap:nowrap"><input type="text" id="rbFolderIn" spellcheck="false" style="flex:1"
+              placeholder="C:\Users\you\AppData\Roaming\Pioneer\rekordbox"><button id="rbFolderGo">Use</button></div></div>
+        </section>
+
+        <section class="card">
+          <h2>Now playing</h2>
+          <p class="placeholder" id="rbIdle" style="margin:0">Start a show and play a track from your library.</p>
+          <div id="rbTrack" hidden>
+            <div class="bigstate" id="rbTitle"></div>
+            <div class="hint" id="rbArtist"></div>
+            <div class="kv">
+              <span>Position</span><span class="row" style="flex-wrap:nowrap"><span class="bar" style="flex:1"><span id="rbPos"></span></span>
+                <b id="rbTime"></b></span>
+              <span>Phrase</span><b id="rbPhrase"></b>
+              <span>Next drop</span><b id="rbDrop"></b>
+              <span>Match with the sound</span><b id="rbFit"></b>
+            </div>
+          </div>
+        </section>
+
+        <section class="card">
+          <h2>What the show uses</h2>
+          <ul class="steps">
+            <li><b>Beat grid</b>: the beats, exactly as you see them in rekordbox. A grid that is wrong there is wrong
+              here too.</li>
+            <li><b>Phrases</b> (Intro, Up, Down, Chorus, Outro): new patterns and colours, and the countdown to a drop.</li>
+            <li><b>Waveform</b>: where the bass leaves and really comes back. That makes something a drop, a breakdown or
+              a buildup.</li>
+            <li><b>Cues</b>: is a drop missing or wrong? Give a hot cue or memory cue at that beat the name <b>drop</b>
+              or <b>no drop</b>.</li>
+            <li><b>History</b>: a track that you just started is recognized sooner.</li>
+          </ul>
+        </section>
+
+        <section class="card">
+          <h2>Good to know</h2>
+          <ul class="steps">
+            <li>rekordbox doesn't tell other programs which track is on a deck or where it is. LSC DJ Sync recognizes the
+              track by its sound, which takes 10 to 30 seconds from the moment you hear it clearly. Until then, and for
+              tracks that are not in your library, the show follows the sound.</li>
+            <li>The sound has the last word. When you take the bass out, repeat a part in a loop or jump to another cue,
+              the show follows what you hear.</li>
+            <li>Your library is only read, never changed. rekordbox may be open.</li>
+            <li>Pioneer has not published how the library is stored. If a rekordbox update changes it, this page says so
+              and the show goes on with the sound.</li>
+          </ul>
+        </section>
+      </div>
     </section>
 
     <!-- ============================ CHECK ============================ -->
@@ -738,6 +820,7 @@ function showPage(name) {
   if (location.hash !== "#" + name) history.replaceState(null, "", "#" + name + location.search.replace(/^\?/, "?"));
   if (name === "analyze") loadRecordings();
   if (name === "settings") loadInputs();
+  if (name === "rekordbox") loadRekordbox();
   if (name === "lamps") { editLamps = null; renderLampsPage(); }
 }
 document.querySelectorAll("#nav button").forEach((b) => b.onclick = () => showPage(b.dataset.page));
@@ -914,6 +997,7 @@ function renderLive(s) {
   for (let i = 0; i < (s.phrase || 0); i++) cells.children[i].className = i === s.bar_pos ? "on" : (i < s.bar_pos ? "done" : "");
   renderStage(s.lamps || [], true);
   renderControls(s.settings || {}, s.dp);
+  renderPlaying(s.rekordbox);
   const ev = (s.events || []).slice().reverse(); const log = $("log");
   const sig = ev.map((e) => e.t + e.text).join("|");
   if (log.dataset.sig !== sig) {
@@ -1246,6 +1330,12 @@ function renderJob(job) {
       ["newName", "newId", "newKey", "newIp", "newVer"].forEach((id) => $(id).value = "");
       if (S.jobs.find && S.jobs.find.result) renderFound(S.jobs.find);
     }
+  } else if (job.kind === "rekordbox") {
+    const p = Math.round((job.progress || 0) * 100);
+    $("rbProg").hidden = $("rbStop").hidden = !running; $("rbProg").firstChild.style.width = `${p}%`;
+    $("rbPct").textContent = running ? `${p}%` : "";
+    $("rbErr").hidden = !job.error; $("rbErr").textContent = job.error || "";
+    if (running) $("rbRead").disabled = true; else if (!$("page-rekordbox").hidden) loadRekordbox(job.error);
   } else if (job.kind === "check") {
     $("checkProg").hidden = !running; $("checkGo").disabled = running;
     $("checkOut").innerHTML = job.result ? checkHtml(job.result) : running ? `<div class="joblog">${esc(job.lines.join("\n"))}</div>` :
@@ -1307,6 +1397,7 @@ function showResult(r) {
   const dt = (s.drop_times || []).map(mmss).join(", ");
   let txt = dt ? `Drops at ${dt}.` : "No drops found.";
   if (r.marks_score) { const m = r.marks_score; txt += ` Your marks: ${m.found} of ${m.real} real drops found` + (m.missed.length ? `, missed at ${m.missed.map(mmss).join(", ")}` : "") + (m.false.length ? `, ${m.false.length} false` : "") + "."; }
+  if ((s.tracks || []).length) txt += ` Tracks recognized with rekordbox: ${s.tracks.join(", ")}.`;
   $("anaDrops").textContent = txt;
 }
 $("openReport").onclick = () => lastResult && act("/api/open", { what: "report", path: lastResult.report }, "Opening report…");
@@ -1403,11 +1494,64 @@ function renderSettings() {
 
 // ---------------------------------------------------------------- polling
 let qrLoaded = false;
+// ---------------------------------------------------------------- rekordbox
+let rbInfo = null;
+async function loadRekordbox(error) {
+  const j = await act("/api/rekordbox");
+  if (!j) return;
+  rbInfo = j; const n = (v) => Number(v).toLocaleString("en");
+  $("rbWait").hidden = true;
+  $("rbStats").hidden = !j.found; $("rbFolderRow").hidden = j.found && !S.settings.rekordbox_folder;
+  if (document.activeElement !== $("rbFolderIn")) $("rbFolderIn").value = S.settings.rekordbox_folder || "";
+  if (j.found) {
+    $("rbReady").textContent = `${n(j.ready)} of ${n(j.tracks)} tracks`; $("rbNew").textContent = n(j.new);
+    $("rbMissing").textContent = n(j.missing); $("rbFolder").textContent = j.folder;
+  }
+  $("rbMissingHint").hidden = !(j.found && j.missing);
+  const text = j.error || error || "";
+  $("rbErr").hidden = !text; $("rbErr").textContent = text;
+  $("rbRead").textContent = j.found && j.ready ? (j.new ? `Read ${plural(j.new, "new track")}` : "Library is up to date") : "Read library";
+  renderRekordbox();
+}
+function renderRekordbox() {
+  $("rbOn").setAttribute("aria-pressed", String(S.settings.rekordbox !== false));
+  const job = S.jobs && S.jobs.rekordbox, busy = job && job.state === "running";
+  $("rbRead").disabled = busy || !rbInfo || !rbInfo.found || !rbInfo.new || S.show.running || S.show.starting;
+  if (!S.show.running) renderPlaying(null);
+}
+function dropText(beats) {
+  if (beats == null) return "None left in this track";
+  const bars = Math.ceil(beats / 4);
+  return beats <= 0 ? "Now" : `In ${plural(bars, "bar")}`;
+}
+function renderPlaying(r) {
+  const t = r && r.active && r.track;
+  document.querySelectorAll(".rbk").forEach((e) => e.hidden = !t);
+  $("rbTrack").hidden = !t; $("rbIdle").hidden = !!t;
+  if (t) {
+    $("trkName").textContent = [t.artist, t.title].filter(Boolean).join(" - "); $("trkDrop").textContent = dropText(t.drop_in);
+    $("rbTitle").textContent = t.title || "Unknown title"; $("rbArtist").textContent = t.artist || "";
+    $("rbPos").style.width = `${Math.min(100, 100 * t.position / Math.max(1, t.length))}%`;
+    $("rbTime").textContent = `${mmss(t.position)} / ${mmss(t.length)}`; $("rbPhrase").textContent = t.phrase || "--";
+    $("rbDrop").textContent = dropText(t.drop_in); $("rbFit").textContent = `${Math.round(100 * Math.min(1, t.fit))}%`;
+    return;
+  }
+  $("rbIdle").textContent = !r ? (S && S.show.running ? "rekordbox is switched off for this show." : "Start a show and play a track from your library.")
+    : r.error ? r.error : r.preparing ? `Reading new tracks: ${r.preparing[0]} of ${r.preparing[1]}. The show follows the sound until then.`
+    : r.ready ? "Listening. The show follows the sound until the track is recognized." : "Opening the library…";
+}
+$("rbOn").onclick = () => saveSetting({ rekordbox: $("rbOn").getAttribute("aria-pressed") !== "true" });
+$("rbRead").onclick = () => startJob("rekordbox", {});
+$("rbStop").onclick = () => act("/api/job/cancel", {});
+$("rbFolderGo").onclick = async () => { await saveSetting({ rekordbox_folder: $("rbFolderIn").value.trim() || null });
+  await poll(); loadRekordbox(); };
+$("rbFolderIn").onkeydown = (e) => { if (e.key === "Enter") $("rbFolderGo").click(); };
+
 async function poll() {
   try { S = await api("/api/app"); }
   catch (e) { $("navStatus").className = "status"; $("navStatus").querySelector("span").textContent = "No connection"; return; }
   if (S.version !== "__VERSION__") { location.reload(); return; }       // updated while this page stayed open
-  renderShow(); renderSettings(); renderJobs();
+  renderShow(); renderSettings(); renderRekordbox(); renderJobs();
   if (!$("page-lamps").hidden) renderLampsPage();
   if (!qrLoaded && S.phone) { qrLoaded = true; const img = $("qr"); img.onload = () => img.hidden = false; img.onerror = () => img.hidden = true;
     img.src = `/api/qr.svg?k=${encodeURIComponent(token)}`; }

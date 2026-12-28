@@ -18,7 +18,7 @@ import threading
 import time
 from urllib.parse import parse_qs, urlparse
 
-from . import __version__, checks, discover, runtime, takeover, tuya, updates
+from . import __version__, checks, discover, rekordbox_library, rekordbox_sync, runtime, takeover, tuya, updates
 from .audio import AudioFileError, AudioSource, windows_audio
 from .dashboard import Dashboard, _make_handler, lan_ips, validate
 from .engine import MAX_LATENCY_MS, PAUSE_COLOUR, Engine
@@ -279,7 +279,7 @@ class ShowRunner:
             self._show(opts, halt)
 
     def _show(self, opts, halt):
-        bulbs, src, engine, gen = [], None, None, None
+        bulbs, src, engine, gen, rbx = [], None, None, None, None
         lamps, after = [], "warm"
         persist = not opts.get("sim") and not opts.get("file")
         dp = "colour"
@@ -318,8 +318,9 @@ class ShowRunner:
             except ImportError:
                 raise Busy("The 'soundcard' package is missing. Close LSC DJ Sync and start it again: it "
                            "installs what is missing.") from None
+            rbx = rekordbox_sync.from_settings(cfg, src.sr)      # finds out by itself, in the background, if it can work
             now = time.monotonic()
-            engine = Engine(src.sr, src.block, len(bulbs), lat, safe=bool(opts.get("safe", cfg.get("safe"))),
+            engine = Engine(src.sr, src.block, len(bulbs), lat, rbx=rbx, safe=bool(opts.get("safe", cfg.get("safe"))),
                             style=cfg.get("style", "mix"), theme=cfg.get("theme", "auto"),
                             max_brightness=float(cfg.get("max_brightness", 1.0)), now=now)
             if opts.get("calibrate"):
@@ -365,6 +366,8 @@ class ShowRunner:
             if src is not None:
                 src.halt()
                 src.close()
+            if rbx is not None:
+                rbx.close()
             if bulbs:
                 if after != "off":
                     for b in bulbs:
@@ -415,6 +418,18 @@ def _input_name(v):
     return v
 
 
+def _folder(v):
+    """The folder with rekordbox's library, or None = where rekordbox normally keeps it."""
+    v = v.strip().strip('"') if isinstance(v, str) else v
+    if v is None or v == "":
+        return None
+    if not isinstance(v, str) or len(v) > 400:
+        raise ValueError
+    if os.path.basename(v).lower() == "master.db":
+        v = os.path.dirname(v)
+    return v
+
+
 def _choice(options):
     def check(v):
         if v not in options:
@@ -435,11 +450,13 @@ SETTINGS_FIELDS = {
     "safe": _bool,
     "record": _bool,
     "after_show": _choice(AFTER_SHOW),
+    "rekordbox": _bool,
+    "rekordbox_folder": _folder,
 }
 LIVE_FIELDS = ("latency_ms", "dp", "style", "theme", "max_brightness")
 SETTING_DEFAULTS = {"input": None, "input_loopback": None, "latency_ms": 100, "dp": "colour", "style": "mix", "theme": "auto",
                     "max_brightness": 1.0, "gamma": 1.0, "safe": False, "record": False,
-                    "after_show": "warm"}
+                    "after_show": "warm", "rekordbox": True, "rekordbox_folder": None}
 
 
 def validate_settings(d):
@@ -754,6 +771,19 @@ class App(Dashboard):
         with self.light_lock:                                 # let the last plain-light command finish
             self.show.start(opts)
 
+    def rekordbox(self):
+        """For the rekordbox page: is there a library, and how many of its tracks are ready for the show?"""
+        folder = load_settings().get("rekordbox_folder") or None
+        try:
+            lib = rekordbox_library.Library(folder)
+        except rekordbox_library.LibraryError as e:
+            return {"found": False, "folder": folder or "", "error": str(e)}
+        try:
+            lib.read_index()
+            return {"found": True, "error": "", **lib.summary()}
+        finally:
+            lib.close()
+
     def set_live(self, cmd):
         """A click on the Show page or the phone: to the running show, otherwise into the saved settings."""
         if self.show.busy():
@@ -878,10 +908,11 @@ class App(Dashboard):
         return placed + [l for l in lamps if l["id"] not in seen_ids]
 
     def start_job(self, kind, body):
-        if kind in ("check", "test", "tuya", "find", "add", "analyze", "update"):
+        if kind in ("check", "test", "tuya", "find", "add", "analyze", "update", "rekordbox"):
             self._need_stopped({"update": "install the update",
                                 "check": "run the check", "test": "test the lamps", "find": "search for lamps",
-                                "add": "add the lamp", "tuya": "get the lamps", "analyze": "analyze (it needs all the computer's power)"}[kind])
+                                "add": "add the lamp", "tuya": "get the lamps", "analyze": "analyze (it needs all the computer's power)",
+                                "rekordbox": "read the library"}[kind])
         new_lamp = discover.clean_lamp(body) if kind == "add" else None
         if new_lamp and new_lamp["ip"] and not _IP.match(new_lamp["ip"]):
             raise ValueError(f"'{new_lamp['ip']}' is not an IP address (like 192.168.1.23)")
@@ -897,6 +928,8 @@ class App(Dashboard):
         if kind == "add":
             force = body.get("force") is True
             return self.jobs.start("add", "New lamp", lambda job: discover.add_lamp(new_lamp, out=job.log, force=force))
+        if kind == "rekordbox":
+            return self.jobs.start("rekordbox", "Library reading", self._read_rekordbox)
         if kind == "check":
             def fn(job):
                 res = checks.Results(out=job.log)
@@ -963,7 +996,7 @@ class App(Dashboard):
                     res, summ, out, sc = make_report(
                         path, n_lamps=count_lamps(LAMPS), style=cfg.get("style", "mix"),
                         theme=cfg.get("theme", "auto"), max_brightness=float(cfg.get("max_brightness", 1.0)),
-                        on_progress=prog, stop=job.stop)
+                        on_progress=prog, stop=job.stop, rekordbox=cfg)
                 except Cancelled:
                     raise Busy("Analysis cancelled.") from None
                 except AudioFileError as e:
@@ -974,7 +1007,7 @@ class App(Dashboard):
                 result = {"path": path, "name": name, "report": os.path.abspath(out),
                           "meta": res["meta"], "summary": {k: summ[k] for k in
                           ("duration", "tempo", "keys", "time_per_part", "drops", "drop_times", "buildups",
-                           "breakdowns", "levels", "flicker") if k in summ},
+                           "breakdowns", "levels", "flicker", "tracks") if k in summ},
                           "marks_score": summ.get("marks_score")}
                 job.log(f"Done in {res['meta']['elapsed']:.0f} s. Report: {out}")
                 return result
@@ -992,6 +1025,25 @@ class App(Dashboard):
                 return {"version": update["version"]}
             return self.jobs.start("update", "Update", fn)
         raise ValueError(f"unknown job: {kind}")
+
+    def _read_rekordbox(self, job):
+        """Reads the new and changed tracks of the rekordbox library into the index."""
+        job.progress = 0.0
+
+        def progress(done, total):
+            job.progress = round(done / total, 3)
+        try:
+            lib = rekordbox_library.Library(load_settings().get("rekordbox_folder") or None)
+        except rekordbox_library.LibraryError as e:
+            raise Busy(str(e)) from None
+        try:
+            lib.update_index(progress, job.stop.is_set)
+            if job.stop.is_set():
+                raise Busy("Stopped. What was read is kept.")
+            job.progress = 1.0
+            return {"found": True, "error": "", **lib.summary()}
+        finally:
+            lib.close()
 
     def check_updates(self):
         """Is there a newer version on GitHub? Returns what the Settings page shows about it."""
@@ -1081,11 +1133,13 @@ def _make_app_handler(app):
                                                               "script-src 'self' 'unsafe-inline'; img-src 'self' data:"})
             if u.path == "/favicon.ico":
                 return self._send(200, app.icon, "image/x-icon")
-            if u.path in ("/api/app", "/api/recordings", "/api/inputs", "/api/qr.svg"):
+            if u.path in ("/api/app", "/api/recordings", "/api/inputs", "/api/qr.svg", "/api/rekordbox"):
                 if not self._gate(qs):
                     return None
                 if u.path == "/api/app":
                     return self._json(200, app.state())
+                if u.path == "/api/rekordbox":
+                    return self._json(200, app.rekordbox())
                 if u.path == "/api/recordings":
                     cfg = load_settings()
                     return self._json(200, {"recordings": list_recordings(cfg.get("recent_recordings") or [],

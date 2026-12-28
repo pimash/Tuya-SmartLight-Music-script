@@ -454,6 +454,7 @@ function rows() {
       else if (text === "silence") kind = "silence", text = "Silence";
     } else if (kind === "kick_return") kind = "groove", text = "Kick back";
     else if (kind === "drop_cancel") kind = "drop", text = "Drop cancelled (single bass hit)";
+    else if (kind === "track") text = "Track: " + text.replace(/^track: /, "");
     out.push({ t: e.t, kind, text, drop: e.kind === "drop" });
   }
   return out;

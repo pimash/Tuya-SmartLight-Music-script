@@ -205,6 +205,9 @@ def cmd_run(args):
         rbx = RbxSync(osc, deck=args.osc_deck, phrase=args.phrase)
         print(f"rekordbox link: listening on UDP port {args.osc} (deck '{args.osc_deck}'). "
               "No data = automatically back to the audio analysis.")
+    elif not args.no_rekordbox:
+        from .rekordbox_sync import from_settings
+        rbx = from_settings(cfg, src.sr, phrase=args.phrase, use_key=not args.no_key)
 
     now = time.monotonic()
     engine = Engine(src.sr, src.block, len(bulbs), lat_ms, max_rate=args.max_rate, safe=args.safe,
@@ -283,7 +286,7 @@ def cmd_run(args):
                     dot = "●" if now - beat_flash < 0.1 else " "
                     conn = sum(1 for b in bulbs if b.ok)
                     sw = "".join(ansi(c) for c in colours[:8])
-                    src_tag = "RBX" if engine.rbx_on else ("rbx?" if rbx else "")
+                    src_tag = "RBX" if engine.rbx_on else ("rbx?" if rbx and args.osc else "")
                     if show.calib:
                         line = (f"\rCALIBRATE {ev['bpm']:5.1f} BPM {dot} | latency {engine.latency_ms:3d} ms "
                                 f"| mode {dp:<7} | {conn}/{len(bulbs)} ok {sw}      ")
@@ -300,6 +303,8 @@ def cmd_run(args):
         runtime.stop()
         restore()
         src.close()
+        if hasattr(rbx, "close"):
+            rbx.close()
         if dash is not None:
             dash.stop()
         _exit_summary(engine, bulbs, dp, gamma, persist)
@@ -400,6 +405,7 @@ def build_parser():
                    help="safe mode: at most 3 flashes per second (photosensitive epilepsy)")
     r.add_argument("--osc", type=int, default=0, metavar="PORT",
                    help="optional: listen to rkbx_link (rekordbox) via OSC on this UDP port, e.g. 8000")
+    r.add_argument("--no-rekordbox", action="store_true", help="don't use the rekordbox library: only the sound")
     r.add_argument("--osc-deck", default="master", help="which deck: master (default), 1, 2, 3 or 4")
     r.add_argument("--phrase", type=int, default=8, help="bars per phrase (default 8)")
     r.add_argument("--no-key", action="store_true", help="don't let the colour follow the key of the music")
@@ -419,6 +425,7 @@ def build_parser():
     a.add_argument("--phrase", type=int, default=8)
     a.add_argument("--no-key", action="store_true")
     a.add_argument("--sens", type=float, default=1.0)
+    a.add_argument("--no-rekordbox", action="store_true", help="don't use the rekordbox library: only the sound")
     a.add_argument("--no-open", action="store_true", help="don't open the report in the browser")
     a.add_argument("--marks", metavar="FILE.json",
                    help="drops you marked in an earlier report (default: <recording>.marks.json if it exists); "

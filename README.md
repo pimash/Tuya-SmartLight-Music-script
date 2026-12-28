@@ -19,12 +19,13 @@ during a show.
 3. [How it works](#how-it-works)
 4. [Getting started](#getting-started): install, the keys of your lamps, the order, the check, the timing,
    your first set
-5. [Phone remote](#phone-remote)
-6. [Analyze a recording of your set](#analyze-a-recording-of-your-set), and check the beats and drops yourself
-7. [The light show in detail](#the-light-show-in-detail)
-8. [Problems and tips](#problems-and-tips)
-9. [Updating](#updating)
-10. [Command line](#command-line) (for advanced users), [rekordbox link](#rekordbox-link-optional-experimental),
+5. [rekordbox](#rekordbox): your own beat grids, phrases and drops
+6. [Phone remote](#phone-remote)
+7. [Analyze a recording of your set](#analyze-a-recording-of-your-set), and check the beats and drops yourself
+8. [The light show in detail](#the-light-show-in-detail)
+9. [Problems and tips](#problems-and-tips)
+10. [Updating](#updating)
+11. [Command line](#command-line) (for advanced users), [rkbx_link](#rkbx_link-optional-experimental),
     [for developers](#for-developers)
 
 ## What it does during a set
@@ -65,7 +66,8 @@ more lamps work too. All the details are in [The light show in detail](#the-ligh
 The program listens to what your PC plays (the same sound that goes to your speakers, not a microphone),
 finds the beat and the structure of the music, and decides the colour and brightness of every lamp about 20
 times a second. It sends each lamp its colour **a little ahead of the beat** (you set how much once, in
-[step 6](#6-tune-the-timing-once)), because a wifi bulb needs a moment to react.
+[step 6](#6-tune-the-timing-once)), because a wifi bulb needs a moment to react. Do you play with rekordbox? Then it
+also uses the beat grids and phrases of your own library, see [rekordbox](#rekordbox).
 
 LSC lamps are Tuya lamps. A Tuya lamp only obeys commands that are locked with its own secret key (the
 *local key*). Only the Tuya cloud knows that key, so the program fetches it **once**, with your own free
@@ -94,7 +96,7 @@ says which folder it used. Is the folder somewhere else? Click **Import from an 
 
 **Closing the window stops the program.** While a show is running it asks first.
 
-Everything is done with buttons in the app from here on. There are five pages: **Show**, **Lamps**,
+Everything is done with buttons in the app from here on. There are six pages: **Show**, **Lamps**, **rekordbox**,
 **Analyze**, **Check** and **Settings**.
 
 ### 2. Put your lamps in the Smart Life app
@@ -267,12 +269,49 @@ Everything you change is saved for the next time. What the lamps do when you sto
 
 ![The Settings page: where the program listens (what you hear on this PC, an output of your controller, or a microphone), the control mode, safe mode](docs/images/app-settings.png)
 
+## rekordbox
+
+![The rekordbox page: how many tracks are ready for the show, the track that is playing with its position and the next drop, and what the show uses](docs/images/app-rekordbox.png)
+
+From the sound alone the program can only notice a drop when it is already there. rekordbox knows your tracks from
+beginning to end. With **Use rekordbox** on (it is, by default), the show uses what rekordbox found out about them, and
+the light is there on the beat of the drop.
+
+**Setting it up:** open the **rekordbox** page and click **Read library**. The first time takes about a minute for a few
+thousand tracks. After that, new and changed tracks are read by themselves at the start of a show. The page says how many
+tracks are ready. *Not analyzed* are tracks without a beat grid or waveform: let rekordbox analyze them first.
+
+While you play, **Now playing** shows the track, the position, and how many bars it is to the next drop. The Show page
+and the phone remote show the track and the next drop too.
+
+| From rekordbox | What the show does with it |
+|---|---|
+| **Beat grid** | The beats and the first beat of every bar, exactly as you see them in rekordbox. A grid that is wrong there is wrong here too. |
+| **Phrases** | New patterns and colours start at a new phrase, and the countdown ends exactly at the drop. |
+| **Waveform** | Where the bass leaves and really comes back: that makes a part a breakdown, a buildup or a drop. |
+| **Cues** | You decide: a hot cue or memory cue named `drop` makes that beat a drop, `no drop` removes one. Nothing else in the name. |
+| **History** | A track that you just started is recognized sooner. |
+
+**What is not possible.** rekordbox doesn't tell other programs which track is on a deck, or where it is. The program
+therefore recognizes the track by its sound:
+
+- That takes 10 to 30 seconds from the moment you hear the track clearly. Until then the show follows the sound, as it
+  always did. During a transition it does so too, until the new track is the louder one.
+- It works for tracks in your rekordbox library that have been analyzed. For streaming tracks without an analysis on this
+  PC, other people's USB sticks and other music, the show follows the sound.
+- The sound has the last word. When you take the bass out, repeat a part in a loop or jump to another cue, the show follows
+  what you hear, and a drop where the bass doesn't come back is cancelled.
+
+Your library is only read, never changed, and rekordbox may be open. Everything stays on your PC. Tested with the library
+of rekordbox 7.2. Pioneer has not published how the library is stored, so an update of rekordbox can change it. The
+rekordbox page then says that the library can't be read, and the show goes on with the sound.
+
 ## Phone remote
 
 <img src="docs/images/phone.png" alt="The phone dashboard: three lamps live, DROP, 128 BPM" width="270" align="right">
 
 The **Phone remote** card on the Show page has a QR code. Scan it with your phone's camera (same wifi as the PC) and you see the show
-live in the DJ booth: the lamps, the tempo, the key, where you are in the phrase, and what happened. You
+live in the DJ booth: the lamps, the tempo, the track (with [rekordbox](#rekordbox)), the key, where you are in the phrase, and what happened. You
 can also press **Drop now** and **Blackout**, [set the timing with a video](#6-tune-the-timing-once), change the timing, the style, the colours and the brightness, or
 pause the effects.
 
@@ -391,6 +430,9 @@ gliding.
 | *An earlier version of LSC DJ Sync is still running* | The version with the black window is still open. Close that window first. |
 | *Another program uses network port 8765* | Close that program, or set another port: add `"web_port": 8766` to `settings.json` in the data folder. |
 | No sound / the level stays at zero | rekordbox with ASIO: turn on **PC MASTER OUT** in rekordbox and pick that output on the Settings page. Then run the Check. |
+| *No rekordbox library was found on this computer* | rekordbox must be installed for this Windows user and opened at least once. Is the library somewhere else? Type the folder with `master.db` on the rekordbox page. |
+| A track is not recognized | It must be in your rekordbox library and analyzed there; the rekordbox page shows how many tracks are ready. Give it 10 to 30 seconds, and check that the program gets a clean signal (not a microphone). |
+| A drop of a track comes at the wrong moment | Correct the beat grid in rekordbox, or put a cue named `drop` on the right beat (and `no drop` on a wrong one). Changes count from the next show. |
 | Your phone can't connect | Same wifi as the PC? Allow LSC DJ Sync on **Private networks** in the Windows firewall, and make sure Windows treats your home wifi as private: Settings > Network & internet > Wi-Fi > *your network* properties > **Private network**. Guest networks often block devices from seeing each other. |
 | A lamp is not reachable | Switched on at the wall? Same network? Then click **Update IP addresses** on the Lamps page: your router may have given it a new address. A fixed IP address in your router prevents this. |
 | *Add lamp* doesn't find the lamp | It must be switched on, in Smart Life, and on the same network as this PC (not a guest network). The search listens to the lamps, so Windows must allow LSC DJ Sync on **Private networks**, see *Your phone can't connect*. You can also type the ID, key and IP address under *Details*. |
@@ -466,21 +508,19 @@ Options of `run` (usually not needed; the ones marked *saved* are remembered):
 | `--dp colour` / `control` / `music` | how colours are sent (saved) |
 | `--max-rate 7` | at most 7 updates per second per lamp |
 | `--web-port 8766` / `--no-web` | another port for the dashboard / no dashboard |
-| `--osc 8000` | the optional rekordbox link (below) |
+| `--no-rekordbox` | don't use the rekordbox library (also for `analyze`) |
+| `--osc 8000` | rkbx_link instead of the rekordbox library (below) |
 
-## rekordbox link (optional, experimental)
+## rkbx_link (optional, experimental)
 
-**What doesn't work:** rekordbox's Lighting mode only sends DMX512 (through an RB-DMX1, DDJ-FLX10 or ENTTEC
-interface), so it can't drive wifi bulbs directly. rekordbox's phrase data also doesn't come out through an
-official route without SoundSwitch (paid, separate subscription).
+The program reads your rekordbox library by itself, see [rekordbox](#rekordbox). This is another way, for those who already
+use the separate program [rkbx_link](https://github.com/grufkork/rkbx_link). It reads the beat and the phrase live from
+rekordbox and sends them as OSC. With `--osc` the show uses that for the beat, bar and phrase instead of the library.
+Everything else (buildup, drop, effects, colour) then comes from the sound. Without OSC data everything falls back to the
+sound only.
 
-**What does work:** the separate open-source program [rkbx_link](https://github.com/grufkork/rkbx_link) reads
-the beat grid and phrase data from rekordbox and sends it as OSC. This program can receive that and uses it to
-pin beat, bar and phrase *exactly* instead of estimating them from the audio. Everything else (buildup,
-drop, effects, colour) still comes from the audio analysis. Without OSC data everything falls back to audio
-only.
-
-1. Install and start rkbx_link following its own README (Windows, works with specific rekordbox versions).
+1. Install and start rkbx_link following its own README (Windows, works with specific rekordbox versions; for newer
+   versions of rekordbox it asks for a paid licence).
 2. In rkbx_link set the OSC target to `127.0.0.1` port `8000` and switch on the beat, time and phrase
    messages (they are off by default).
 3. Start the show with `python lsc_dj.py run --osc 8000`. The status line shows `RBX` as soon as data
@@ -500,6 +540,10 @@ The code is in the `lscdj` package; `lsc_dj.py` only starts it (`python -m lscdj
 | `analysis.py` | beat, tempo, bar/phrase, key, buildup and drop detection |
 | `show.py` | the light show (states, patterns, fills, buildups, room layer, colour) |
 | `engine.py` | analysis → rekordbox → show → pause/brightness/safe mode; shared by `run`, `analyze` and the app |
+| `envelope.py` | the loudness of bass, middle and treble over time, and the tempo in it |
+| `rekordbox_db.py`, `rekordbox_anlz.py` | reading rekordbox's library (`master.db`) and its analysis files |
+| `rekordbox_library.py`, `rekordbox_plan.py` | the tracks and their index (`rekordbox_index.npz`); per track: drops, breakdowns, buildups, energy |
+| `rekordbox_follow.py`, `rekordbox_sync.py` | recognizing the track and the position in it; what the show gets from that |
 | `lamps.py` | Tuya protocol, one thread per lamp |
 | `audio.py` | live audio (soundcard loopback/mic) and audio files |
 | `app.py`, `web/app.html` | the app: a local web server with the pages, the show in a background thread, jobs |
@@ -528,15 +572,15 @@ in `requirements.txt`; when it brings files that PyInstaller doesn't find by its
 `windows/lsc_dj_sync.spec`.
 
 Tests (no lamps or audio device needed; they use synthetic DJ tracks with known beats and drops from
-`tests/synth.py`, simulated lamps, made-up phone videos of them (`tests/film.py`), a fake lamp that speaks the Tuya
-protocol on this PC, a fake Tuya cloud and a fake GitHub):
+`tests/synth.py`, a made-up rekordbox library (`tests/fake_rekordbox.py`), simulated lamps, made-up phone videos of
+them (`tests/film.py`), a fake lamp that speaks the Tuya protocol on this PC, a fake Tuya cloud and a fake GitHub):
 ```
 pip install pytest
 python -m pytest
 ```
 `python tools/compare_v1.py` runs synthetic tracks through 1.0.0 (from the git tag) and through the current
 code and checks that every colour of every lamp is identical, frame by frame. The synthetic tracks are only
-used to check the program, never to tune it: the detection itself is unchanged since 1.0.0, which was tuned
-on real recordings.
+used to check the program, never to tune it. The detection is that of 1.0.0, which was tuned on real recordings, with one
+addition: a wrong tempo is corrected (`_check_tempo` in `analysis.py`; the comparison leaves it out).
 
 The pictures in this README were made with simulated lamps (`docs/images`).
