@@ -257,21 +257,36 @@ def _make_handler(dash):
                 return self._stream()
             return self._json(404, {"error": "not found"})
 
+        def _refuse_video(self, code, error, unread):
+            """Answer, then read the rest of the video and throw it away. A connection that closes with unread data is
+            reset, and the phone then gets "no connection" instead of this answer."""
+            self._json(code, {"error": error})
+            unread = min(unread, MAX_VIDEO_BYTES)
+            try:
+                self.connection.settimeout(10)
+                while unread > 0:
+                    data = self.rfile.read(min(unread, 1 << 20))
+                    if not data:
+                        return
+                    unread -= len(data)
+            except CLIENT_GONE:
+                pass
+
         def _timing_video(self, qs):
             """The body of the request is a video of the lamps, as the phone saved it."""
             self.close_connection = True            # no more requests on this connection: the body may be unread
-            if not dash.authorized(self, qs):
-                return self._json(403, {"error": "wrong or missing key"})
             try:
                 left = int(self.headers.get("Content-Length") or 0)
             except ValueError:
                 left = 0
+            if not dash.authorized(self, qs):
+                return self._refuse_video(403, "wrong or missing key", left)
             if left <= 0:
                 return self._json(400, {"error": "The video is empty."})
             if left > MAX_VIDEO_BYTES:
-                return self._json(413, {"error": "The video is too large. Film about 10 seconds."})
+                return self._refuse_video(413, "The video is too large. Film about 10 seconds.", left)
             if not dash.video_lock.acquire(blocking=False):
-                return self._json(409, {"error": "Another video is being measured. Try again in a moment."})
+                return self._refuse_video(409, "Another video is being measured. Try again in a moment.", left)
             try:
                 with tempfile.TemporaryDirectory(prefix="lscdj-") as tmp:
                     path = os.path.join(tmp, "video")
