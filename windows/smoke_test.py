@@ -1,6 +1,6 @@
 """Tests the finished installer on a real Windows PC: GitHub Actions runs this after every build.
 
-It installs the program, uses it like a user (window, lamps, show, analysis, closing) and removes it again.
+It installs the program, uses it like a user (window, lamps, show, analysis, closing, updating) and removes it again.
 Because it installs and removes the real thing, it refuses to run anywhere else.
 
   python windows/smoke_test.py "dist/LSC-DJ-Sync-Setup-3.0.0.exe" screenshots
@@ -21,6 +21,7 @@ sys.path[:0] = [ROOT, os.path.join(ROOT, "tests")]
 
 import fake_rekordbox                          # noqa: E402
 import synth                                   # noqa: E402
+from fake_github import FakeGitHub             # noqa: E402
 from fake_lamp import FakeLamp                 # noqa: E402
 from lscdj import __version__, desktop         # noqa: E402
 
@@ -112,8 +113,8 @@ def read_log():
         return f.read()
 
 
-def start():
-    return subprocess.Popen([EXE], cwd=os.path.expanduser("~"))
+def start(**env):
+    return subprocess.Popen([EXE], cwd=os.path.expanduser("~"), env=dict(os.environ, **env))
 
 
 def main(setup, shots):
@@ -237,6 +238,12 @@ def main(setup, shots):
     p = start()
     state = wait("the program answers", api.connect, 60)
     assert state["taken_over"] is None and len(state["lamps"]) == 1, "it took over the earlier version again"
+    try:                                                     # the real GitHub: is a safe connection possible?
+        print("releases on GitHub:", api._open("/api/update/check", {})[:200])
+    except urllib.error.HTTPError as e:
+        said = json.loads(e.read())["error"]
+        print("releases on GitHub:", said)
+        assert "GitHub does not show" in said or "no more requests" in said, said
     wait("the window opens", lambda: [w for w in windows() if w[1] == p.pid], 60)
     api.post("/api/quit")
     assert p.wait(30) == 0
@@ -246,6 +253,33 @@ def main(setup, shots):
     window = wait("the window opens", lambda: [w for w in windows() if w[1] == p.pid], 60)[0][0]
     user32.PostMessageW(window, WM_CLOSE, 0, 0)
     assert p.wait(30) == 0
+
+    step("updating with the button in the app")
+    of_before = os.path.join(PROGRAM, "_internal", "file-of-before.txt")
+    open(of_before, "w").close()
+    with FakeGitHub() as github:
+        with open(setup, "rb") as f:
+            github.release("99.0.0", "**New**\n- Something", f.read())
+        p = start(LSCDJ_UPDATE_API=github.url)
+        wait("the program answers", api.connect, 60)
+        wait("the window opens", lambda: [w for w in windows() if w[1] == p.pid], 60)
+        assert api.post("/api/update/check")["update"]["version"] == "99.0.0"
+        t0 = time.monotonic()
+        api.post("/api/job/update")
+        assert p.wait(60) == 0
+        print(f"closed after {time.monotonic() - t0:.1f} s")
+        time.sleep(1)
+        screenshot(shots, "4-updating")
+        wait("the new version opens by itself", windows, 180)
+        print(f"open again after {time.monotonic() - t0:.1f} s")
+    state = wait("the new version answers", api.connect, 60)
+    assert not os.path.exists(of_before), "the files of the old version are still there"
+    assert len(state["lamps"]) == 1 and state["settings"]["latency_ms"] == 230 and os.path.isfile(desktop_link), state
+    time.sleep(2)
+    screenshot(shots, "5-updated")
+    api.post("/api/quit")
+    wait("the new version stops", lambda: not windows() and api.connect() is None)
+    time.sleep(2)
     log = read_log()
     print("\n".join(line for line in log.splitlines() if "page loaded" in line))
     assert "crash" not in log and "Traceback" not in log, log

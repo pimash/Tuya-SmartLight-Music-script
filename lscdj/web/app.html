@@ -220,6 +220,9 @@
   .i-ok { background: #123a25; color: #7ee2a8; } .i-warn { background: #4a3109; color: #ffc46b; }
   .i-bad { background: #4c1414; color: #ff9b9b; } .i-info { background: #222a3d; color: #9aa4b8; }
   .verdict { margin-top: 14px; padding: 12px 14px; border-radius: 8px; font-weight: 600; }
+  .news { margin-top: 12px; font-size: 14px; color: #c7cdda; max-height: 320px; overflow-y: auto; }
+  .news h3 { font-size: 14px; margin: 14px 0 6px; } .news h3:first-child { margin-top: 0; }
+  .news p { margin: 6px 0; } .news ul { margin: 6px 0; padding-left: 20px; } .news li { margin: 4px 0; }
   .verdict.good { background: #10291b; border: 1px solid #1e5a37; color: #9ff0c0; }
   .verdict.badv { background: #2a1418; border: 1px solid #5a2430; color: #ffb4bd; }
 
@@ -644,6 +647,23 @@
             <button class="switch" id="setRecord" aria-pressed="false" aria-label="Record every set"></button></div>
           <label class="field"><span>Lamps after a show</span><div class="seg" id="afterShow">
             <button data-v="warm">Warm light</button><button data-v="off">Off</button></div></label>
+        </section>
+        <section class="card span2">
+          <h2>Updates</h2>
+          <div class="row"><button id="updCheck">Check for updates</button>
+            <span class="muted" id="updText">You have version __VERSION__.</span></div>
+          <div id="updNew" hidden>
+            <div class="news" id="updNotes"></div>
+            <div class="row" style="margin-top:14px"><button class="primary" id="updInstall" hidden>Install update</button>
+              <a id="updPage" target="_blank" rel="noreferrer">Open the download page</a></div>
+            <p class="hint" id="updHint" hidden>LSC DJ Sync closes, installs the new version and opens again. Your lamps,
+              settings and recordings stay as they are.</p>
+          </div>
+          <div id="updBusy" hidden>
+            <div class="row" style="margin-top:12px"><div class="progress" style="flex:1;margin:0" id="updProg"><div></div></div>
+              <button class="ghost" id="updCancel">Cancel</button></div>
+          </div>
+          <div class="err" id="updErr" hidden></div>
         </section>
         <section class="card span2">
           <h2>About</h2>
@@ -1329,6 +1349,15 @@ function renderJob(job) {
     $("anaCancel").hidden = !running;
     $("anaErr").hidden = !job.error; $("anaErr").textContent = job.error || "";
     if (job.state === "done" && job.result) { showResult(job.result); loadRecordings(); }
+  } else if (job.kind === "update") {
+    const p = job.progress || 0, last = !job.error && p >= 1;       // the installer is starting
+    $("updBusy").hidden = !running && !last; $("updCancel").hidden = last;
+    $("updProg").classList.toggle("indet", last); $("updProg").firstChild.style.width = last ? "" : `${Math.round(p * 100)}%`;
+    $("updCheck").disabled = $("updInstall").disabled = running || last;
+    $("updErr").hidden = !job.error; $("updErr").textContent = job.error || "";
+    if (last) $("updText").textContent = "Installing. LSC DJ Sync closes and opens again by itself.";
+    else if (running) $("updText").textContent = `Downloading, ${Math.round(p * 100)}%`;
+    else $("updText").textContent = updFound ? `Version ${updFound.version} is available.` : "";
   }
 }
 $("anaCancel").onclick = () => act("/api/job/cancel", {});
@@ -1388,6 +1417,39 @@ $("takeOver").onclick = async () => {
   if (j && !j.cancelled) { editLamps = null; delete $("optSafe").dataset.init; await poll(); loadInputs(); toast("Lamps and settings copied"); }
 };
 $("shortcut").onclick = () => act("/api/shortcut", {}, "Shortcut created on your desktop");
+// ---------------------------------------------------------------- updates
+let updFound = null;
+// the release notes: "## 3.1.0 (date)", "**New**", "- one change", with **bold** and `code` in a line
+function newsHtml(text) {
+  const line = (t) => esc(t).replace(/\[([^\]]+)\]\([^)]*\)/g, "$1").replace(/`([^`]+)`/g, "<code>$1</code>")
+    .replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/\*([^*]+)\*/g, "<i>$1</i>");
+  let html = "", list = false;
+  for (const raw of text.split(/\r?\n/)) {
+    const t = raw.trim(), item = /^[-*] (.+)$/.exec(t), head = /^#+ (.+)$/.exec(t);
+    if (!t) continue;
+    if (list && !item) { html += "</ul>"; list = false; }
+    if (item) { html += (list ? "" : "<ul>") + `<li>${line(item[1])}</li>`; list = true; }
+    else html += head ? `<h3>Version ${line(head[1])}</h3>` : `<p>${line(t)}</p>`;
+  }
+  return html + (list ? "</ul>" : "");
+}
+$("updCheck").onclick = async () => {
+  $("updCheck").disabled = true; $("updErr").hidden = $("updNew").hidden = true; $("updText").textContent = "Checking…";
+  try {
+    updFound = (await api("/api/update/check", {})).update;
+    $("updText").textContent = updFound ? `Version ${updFound.version} is available.` : "You have the newest version, __VERSION__.";
+    if (updFound) {
+      $("updNotes").innerHTML = newsHtml(updFound.notes);
+      $("updInstall").textContent = `Install update (${sizeStr(updFound.bytes)})`;
+      $("updInstall").hidden = $("updHint").hidden = !S.installed;
+      $("updPage").href = updFound.page.startsWith("https://") ? updFound.page : "#";
+      $("updNew").hidden = false;
+    }
+  } catch (e) { $("updText").textContent = "You have version __VERSION__."; $("updErr").textContent = e.message; $("updErr").hidden = false; }
+  $("updCheck").disabled = false;
+};
+$("updInstall").onclick = () => startJob("update", {});
+$("updCancel").onclick = () => act("/api/job/cancel", {});
 async function loadRecordings() {
   const j = await act("/api/recordings");
   if (!j) return;
@@ -1488,6 +1550,7 @@ $("rbFolderIn").onkeydown = (e) => { if (e.key === "Enter") $("rbFolderGo").clic
 async function poll() {
   try { S = await api("/api/app"); }
   catch (e) { $("navStatus").className = "status"; $("navStatus").querySelector("span").textContent = "No connection"; return; }
+  if (S.version !== "__VERSION__") { location.reload(); return; }       // updated while this page stayed open
   renderShow(); renderSettings(); renderRekordbox(); renderJobs();
   if (!$("page-lamps").hidden) renderLampsPage();
   if (!qrLoaded && S.phone) { qrLoaded = true; const img = $("qr"); img.onload = () => img.hidden = false; img.onerror = () => img.hidden = true;
