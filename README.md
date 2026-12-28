@@ -409,9 +409,16 @@ lamps that had to reconnect).
 
 ## Updating
 
-Close LSC DJ Sync, download the new installer from the
-[latest release](https://github.com/pimash/Tuya-SmartLight-Music-script/releases/latest) and run it. It replaces the
-program and never touches your lamps, settings, keys and recordings: those are in a folder of their own,
+![The Updates card on the Settings page: version 3.2.0 is available, what is new in it, and the button Install update](docs/images/app-update.png)
+
+Click **Check for updates** on the **Settings** page. When there is a newer version on GitHub you see what is new, and
+**Install update** does the rest: it downloads the installer, closes LSC DJ Sync, installs the new version and opens it
+again. Stop the show first. The program only contacts GitHub when you click these buttons.
+
+You can also do it yourself, and version 3.0.0 doesn't have the button yet: close LSC DJ Sync, download the installer from the
+[latest release](https://github.com/pimash/Tuya-SmartLight-Music-script/releases/latest) and run it.
+
+An update never touches your lamps, settings, keys and recordings: those are in a folder of their own,
 `%LOCALAPPDATA%\LSC DJ Sync` (**Open data folder** on the Settings page).
 
 **Removing it:** Windows Settings → Apps → LSC DJ Sync → Uninstall. It asks whether your lamps, settings and keys must
@@ -501,18 +508,20 @@ The code is in the `lscdj` package; `lsc_dj.py` only starts it (`python -m lscdj
 | `discover.py`, `tuya.py` | searching, adding and removing lamps, following changed IP addresses; getting the lamps from the Tuya cloud |
 | `video_timing.py` | the timing from a phone video: finds the sound back, measures the flashes |
 | `desktop.py`, `takeover.py` | the installed Windows program: its window, data folder, second start; copying the lamps and settings of an earlier version |
+| `updates.py` | *Check for updates* and *Install update*: the releases on GitHub, downloading and starting the installer |
 | `packages.py` | with `start.bat`: installs what `requirements.txt` asks for when the app starts (standard library only) |
 | `checks.py`, `live.py` | the check and lamp test, live settings |
 | `cli.py`, `settings.py`, `rekordbox.py` | commands, settings files, rkbx_link OSC |
 
 The app only accepts changes from the PC itself (and every request needs the secret code); the phone gets
 the live dashboard. The cloud is only contacted when you click *Import lamps*, and when a search for lamps finds
-a new device without a key while the Access ID and Secret are saved.
+a new device without a key while the Access ID and Secret are saved. GitHub is only contacted when you click *Check for
+updates* or *Install update*.
 
 **The Windows program** is made by GitHub Actions (`.github/workflows/windows-program.yml`) from the files in
 `windows/`: PyInstaller puts Python, the packages and the program in one folder, and Inno Setup makes the installer.
-`windows/smoke_test.py` then installs it on a clean Windows machine, uses it (window, fake lamp, show, analysis, closing)
-and removes it again. The installer of every pull request is on the page of its run, under *Artifacts*. **Every new
+`windows/smoke_test.py` then installs it on a clean Windows machine, uses it (window, fake lamp, show, analysis, closing,
+updating) and removes it again. The installer of every pull request is on the page of its run, under *Artifacts*. **Every new
 version gets a release by itself**: after a merge into main, `tools/release.py` publishes the versions (in
 `lscdj/__init__.py`) that have no release yet, with their chapter of `CHANGELOG.md` and the installer. A new package goes
 in `requirements.txt`; when it brings files that PyInstaller doesn't find by itself, add them in
@@ -520,7 +529,7 @@ in `requirements.txt`; when it brings files that PyInstaller doesn't find by its
 
 Tests (no lamps or audio device needed; they use synthetic DJ tracks with known beats and drops from
 `tests/synth.py`, simulated lamps, made-up phone videos of them (`tests/film.py`), a fake lamp that speaks the Tuya
-protocol on this PC, and a fake Tuya cloud):
+protocol on this PC, a fake Tuya cloud and a fake GitHub):
 ```
 pip install pytest
 python -m pytest

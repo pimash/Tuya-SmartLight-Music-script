@@ -18,7 +18,7 @@ import threading
 import time
 from urllib.parse import parse_qs, urlparse
 
-from . import __version__, checks, discover, runtime, takeover, tuya
+from . import __version__, checks, discover, runtime, takeover, tuya, updates
 from .audio import AudioFileError, AudioSource, windows_audio
 from .dashboard import Dashboard, _make_handler, lan_ips, validate
 from .engine import MAX_LATENCY_MS, PAUSE_COLOUR, Engine
@@ -707,6 +707,7 @@ class App(Dashboard):
         self._lan = (-1e9, [])                                # (when, IP addresses of this PC)
         self.installed = False                                # the installed Windows program: see desktop.py
         self.taken_over = None                                # what was taken over from an earlier version
+        self.update = None                                    # the newer version that was found on GitHub
         self.show_window = None                               # brings the program window to the front
         self.choose_folder = None                             # asks for a folder; returns "" when cancelled
 
@@ -877,12 +878,18 @@ class App(Dashboard):
         return placed + [l for l in lamps if l["id"] not in seen_ids]
 
     def start_job(self, kind, body):
-        if kind in ("check", "test", "tuya", "find", "add", "analyze"):
-            self._need_stopped({"check": "run the check", "test": "test the lamps", "find": "search for lamps",
+        if kind in ("check", "test", "tuya", "find", "add", "analyze", "update"):
+            self._need_stopped({"update": "install the update",
+                                "check": "run the check", "test": "test the lamps", "find": "search for lamps",
                                 "add": "add the lamp", "tuya": "get the lamps", "analyze": "analyze (it needs all the computer's power)"}[kind])
         new_lamp = discover.clean_lamp(body) if kind == "add" else None
         if new_lamp and new_lamp["ip"] and not _IP.match(new_lamp["ip"]):
             raise ValueError(f"'{new_lamp['ip']}' is not an IP address (like 192.168.1.23)")
+        if kind == "update" and not self.installed:
+            raise Busy("Only the installed Windows program can update itself.")
+        update = self.update
+        if kind == "update" and update is None:
+            raise Busy("Click Check for updates first.")
         if kind in ("check", "test", "tuya", "find", "add"):
             self.ident.release(calm=False)
         if kind == "find":
@@ -972,7 +979,30 @@ class App(Dashboard):
                 job.log(f"Done in {res['meta']['elapsed']:.0f} s. Report: {out}")
                 return result
             return self.jobs.start("analyze", "Analysis of " + os.path.basename(path), fn)
+        if kind == "update":
+            def fn(job):
+                def prog(part):
+                    job.progress = round(part, 3)
+                try:
+                    updates.start_installer(updates.download(update["installer"], job.stop, prog))
+                except updates.UpdateError as e:
+                    raise Busy(str(e)) from None
+                log(f"update: quitting, so {update['version']} can be installed")
+                self.quit_event.set()
+                return {"version": update["version"]}
+            return self.jobs.start("update", "Update", fn)
         raise ValueError(f"unknown job: {kind}")
+
+    def check_updates(self):
+        """Is there a newer version on GitHub? Returns what the Settings page shows about it."""
+        try:
+            self.update = found = updates.check()
+        except updates.UpdateError as e:
+            raise Busy(str(e)) from None
+        if found is None:
+            return {"ok": True, "update": None}
+        return {"ok": True, "update": {"version": found["version"], "notes": found["notes"], "page": found["page"],
+                                       "bytes": found["installer"]["size"]}}
 
     def take_over(self):
         """Ask for the folder of an earlier version and copy its lamps, settings and keys."""
@@ -1181,6 +1211,8 @@ def _make_app_handler(app):
             if path == "/api/takeover/seen":
                 app.taken_over = None
                 return {"ok": True}
+            if path == "/api/update/check":
+                return app.check_updates()
             if path == "/api/quit":
                 app.quit_event.set()
                 return {"ok": True}

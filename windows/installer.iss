@@ -4,6 +4,9 @@
 ; It installs for the current user only, so Windows asks for no administrator password. The lamps, settings,
 ; keys and recordings are not in the program folder but in %LOCALAPPDATA%\LSC DJ Sync (see lscdj/desktop.py),
 ; so an update never touches them.
+;
+; With /UPDATE=1 the running program started it itself (Install update in the app, see lscdj/updates.py): it then waits
+; until the program has ended, and starts the new version when it is done.
 
 #ifndef AppVersion
   #error Give the version: /DAppVersion=x.y.z
@@ -52,12 +55,34 @@ Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppName}.exe"; Tasks: deskt
 
 [Run]
 Filename: "{app}\{#AppName}.exe"; Description: "Start {#AppName}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\{#AppName}.exe"; Flags: nowait; Check: IsUpdate
 
 [UninstallDelete]
 ; what the window itself stored (web page cache)
 Type: filesandordirs; Name: "{localappdata}\{#AppName}\window"
+; the installer and the log of the last update
+Type: filesandordirs; Name: "{localappdata}\{#AppName}\update"
 
 [Code]
+function IsUpdate: Boolean;
+begin
+  Result := ExpandConstant('{param:UPDATE|0}') = '1';
+end;
+
+{ Runs before Setup looks for AppMutex. Still there after a minute: Setup then asks to close the program. }
+function InitializeSetup: Boolean;
+var
+  Tries: Integer;
+begin
+  Result := True;
+  if not IsUpdate then exit;
+  Tries := 0;
+  while CheckForMutexes('{#SetupSetting("AppMutex")}') and (Tries < 600) do begin
+    Sleep(100);
+    Tries := Tries + 1;
+  end;
+end;
+
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 var
   Folder: String;
