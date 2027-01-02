@@ -727,6 +727,7 @@ class App(Dashboard):
         self.update = None                                    # the newer version that was found on GitHub
         self.show_window = None                               # brings the program window to the front
         self.choose_folder = None                             # asks for a folder; returns "" when cancelled
+        self.own_window = False                               # closing the window stops the program: see desktop.py
 
     def _handler(self):
         return _make_app_handler(self)
@@ -756,6 +757,7 @@ class App(Dashboard):
             "phone": self.phone_url(),
             "folder": os.path.abspath("."),
             "installed": self.installed,
+            "own_window": self.own_window,
             "taken_over": self.taken_over,
         }
 

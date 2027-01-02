@@ -263,6 +263,7 @@ def main(setup, shots):
         p = start(LSCDJ_UPDATE_API=github.url)
         wait("the program answers", api.connect, 60)
         wait("the window opens", lambda: [w for w in windows() if w[1] == p.pid], 60)
+        assert api.get("/api/app")["own_window"], "the app shows Quit, but closing the window is enough"
         assert api.post("/api/update/check")["update"]["version"] == "99.0.0"
         t0 = time.monotonic()
         api.post("/api/job/update")

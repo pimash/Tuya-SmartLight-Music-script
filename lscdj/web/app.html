@@ -281,7 +281,7 @@
     </nav>
     <div class="navfoot">
       <div class="status" id="navStatus"><i></i><span>Stopped</span></div>
-      <button class="ghost" id="quit">Quit</button>
+      <button class="ghost" id="updCheck">Check for updates</button>
     </div>
   </aside>
 
@@ -649,30 +649,14 @@
             <button data-v="warm">Warm light</button><button data-v="off">Off</button></div></label>
         </section>
         <section class="card span2">
-          <h2>Updates</h2>
-          <div class="row"><button id="updCheck">Check for updates</button>
-            <span class="muted" id="updText">You have version __VERSION__.</span></div>
-          <div id="updNew" hidden>
-            <div class="news" id="updNotes"></div>
-            <div class="row" style="margin-top:14px"><button class="primary" id="updInstall" hidden>Install update</button>
-              <a id="updPage" target="_blank" rel="noreferrer">Open the download page</a></div>
-            <p class="hint" id="updHint" hidden>LSC DJ Sync closes, installs the new version and opens again. Your lamps,
-              settings and recordings stay as they are.</p>
-          </div>
-          <div id="updBusy" hidden>
-            <div class="row" style="margin-top:12px"><div class="progress" style="flex:1;margin:0" id="updProg"><div></div></div>
-              <button class="ghost" id="updCancel">Cancel</button></div>
-          </div>
-          <div class="err" id="updErr" hidden></div>
-        </section>
-        <section class="card span2">
           <h2>About</h2>
           <div class="kv" style="margin-top:0"><span>Version</span><b>__VERSION__</b>
             <span>Folder</span><span><code id="folder"></code></span>
             <span>Phone remote</span><span><code id="phoneUrl2"></code></span></div>
           <div class="row" style="margin-top:12px"><button id="openFolder">Open program folder</button>
             <button id="shortcut">Create desktop shortcut</button>
-            <button id="takeOver" hidden>Import from an earlier version…</button></div>
+            <button id="takeOver" hidden>Import from an earlier version…</button>
+            <button id="quit" hidden>Quit LSC DJ Sync</button></div>
           <p class="hint" id="takeOverHint" hidden>Used LSC DJ Sync with start.bat before? Choose that folder to copy its
             lamps, settings and Tuya keys. They replace the ones you have here.</p>
         </section>
@@ -746,6 +730,25 @@
       <button class="ghost" id="remCancel">Cancel</button></div>
   </div>
 </div>
+<!-- updates -->
+<div class="overlay" id="upd" hidden>
+  <div class="dialog">
+    <h2>Updates</h2>
+    <p class="hint" id="updText"></p>
+    <div id="updNew" hidden>
+      <div class="news" id="updNotes"></div>
+      <p class="hint" id="updHint" style="margin-top:14px" hidden>LSC DJ Sync closes, installs the new version and opens
+        again. Your lamps, settings and recordings stay as they are.</p>
+    </div>
+    <div class="progress" id="updProg" hidden><div></div></div>
+    <div class="err" id="updErr" hidden></div>
+    <div class="row" style="margin-top:16px"><button class="primary" id="updInstall" hidden>Install update</button>
+      <a id="updPage" target="_blank" rel="noreferrer" hidden>Open the download page</a>
+      <button class="ghost" id="updCancel" style="margin-left:auto" hidden>Cancel</button>
+      <button class="ghost" id="updClose" style="margin-left:auto">Close</button></div>
+  </div>
+</div>
+
 <div class="toast" id="toast"></div>
 
 <script>
@@ -1054,6 +1057,7 @@ function renderShow() {
   $("folder").textContent = S.folder || "";
   $("openFolder").textContent = S.installed ? "Open data folder" : "Open program folder";
   $("takeOver").hidden = $("takeOverHint").hidden = !S.installed;
+  $("quit").hidden = S.own_window;                    // closing that window quits; closing a browser window doesn't
   const tk = S.taken_over;
   $("taken").hidden = !tk;
   if (tk) $("takenText").textContent = `${tk.lamps ? plural(tk.lamps, "lamp") + " and your settings" : "Your settings"} were copied from ${tk.folder}.`;
@@ -1351,9 +1355,10 @@ function renderJob(job) {
     if (job.state === "done" && job.result) { showResult(job.result); loadRecordings(); }
   } else if (job.kind === "update") {
     const p = job.progress || 0, last = !job.error && p >= 1;       // the installer is starting
-    $("updBusy").hidden = !running && !last; $("updCancel").hidden = last;
+    if (running) $("upd").hidden = false;
+    $("updProg").hidden = !running && !last; $("updCancel").hidden = !running || last; $("updClose").hidden = running || last;
     $("updProg").classList.toggle("indet", last); $("updProg").firstChild.style.width = last ? "" : `${Math.round(p * 100)}%`;
-    $("updCheck").disabled = $("updInstall").disabled = running || last;
+    $("updInstall").disabled = running || last;
     $("updErr").hidden = !job.error; $("updErr").textContent = job.error || "";
     if (last) $("updText").textContent = "Installing. LSC DJ Sync closes and opens again by itself.";
     else if (running) $("updText").textContent = `Downloading, ${Math.round(p * 100)}%`;
@@ -1434,7 +1439,8 @@ function newsHtml(text) {
   return html + (list ? "</ul>" : "");
 }
 $("updCheck").onclick = async () => {
-  $("updCheck").disabled = true; $("updErr").hidden = $("updNew").hidden = true; $("updText").textContent = "Checking…";
+  $("updErr").hidden = $("updNew").hidden = $("updInstall").hidden = $("updPage").hidden = true;
+  $("updText").textContent = "Checking…"; $("upd").hidden = false; $("updCheck").disabled = true;
   try {
     updFound = (await api("/api/update/check", {})).update;
     $("updText").textContent = updFound ? `Version ${updFound.version} is available.` : "You have the newest version, __VERSION__.";
@@ -1443,13 +1449,14 @@ $("updCheck").onclick = async () => {
       $("updInstall").textContent = `Install update (${sizeStr(updFound.bytes)})`;
       $("updInstall").hidden = $("updHint").hidden = !S.installed;
       $("updPage").href = updFound.page.startsWith("https://") ? updFound.page : "#";
-      $("updNew").hidden = false;
+      $("updNew").hidden = $("updPage").hidden = false;
     }
   } catch (e) { $("updText").textContent = "You have version __VERSION__."; $("updErr").textContent = e.message; $("updErr").hidden = false; }
   $("updCheck").disabled = false;
 };
 $("updInstall").onclick = () => startJob("update", {});
 $("updCancel").onclick = () => act("/api/job/cancel", {});
+$("updClose").onclick = () => { $("upd").hidden = true; };
 async function loadRecordings() {
   const j = await act("/api/recordings");
   if (!j) return;

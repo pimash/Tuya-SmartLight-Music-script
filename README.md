@@ -94,7 +94,8 @@ says which folder it used. Is the folder somewhere else? Click **Import from an 
 **Settings** page. The old folder stays as it is; delete it once everything works. Your recordings stay there too
 (the Analyze page lists them), so keep its `recordings` folder if you want to keep them.
 
-**Closing the window stops the program.** While a show is running it asks first.
+**Closing the window stops the program.** While a show is running it asks first. (With `start.bat` it is the black window
+that you close, or you click **Quit LSC DJ Sync** on the Settings page.)
 
 Everything is done with buttons in the app from here on. There are six pages: **Show**, **Lamps**, **rekordbox**,
 **Analyze**, **Check** and **Settings**.
@@ -426,7 +427,7 @@ gliding.
 | Problem | What to do |
 |---|---|
 | *Smart App Control blocked an app that may be unsafe* | Some Windows 11 PCs only allow programs with a paid certificate, and then there is no *Run anyway*. Use `start.bat` instead, see [Command line](#command-line). |
-| The app opens in the browser instead of its own window | The *WebView2 Runtime* of Microsoft Edge is missing. It is part of Windows 11 and an up-to-date Windows 10; otherwise [download it from Microsoft](https://developer.microsoft.com/microsoft-edge/webview2/consumer/). Until then, stop the program with **Quit** in the app. |
+| The app opens in the browser instead of its own window | The *WebView2 Runtime* of Microsoft Edge is missing. It is part of Windows 11 and an up-to-date Windows 10; otherwise [download it from Microsoft](https://developer.microsoft.com/microsoft-edge/webview2/consumer/). Until then, stop the program with **Quit LSC DJ Sync** on the Settings page. |
 | *An earlier version of LSC DJ Sync is still running* | The version with the black window is still open. Close that window first. |
 | *Another program uses network port 8765* | Close that program, or set another port: add `"web_port": 8766` to `settings.json` in the data folder. |
 | No sound / the level stays at zero | rekordbox with ASIO: turn on **PC MASTER OUT** in rekordbox and pick that output on the Settings page. Then run the Check. |
@@ -451,9 +452,9 @@ lamps that had to reconnect).
 
 ## Updating
 
-![The Updates card on the Settings page: version 3.2.0 is available, what is new in it, and the button Install update](docs/images/app-update.png)
+![Check for updates at the bottom left of the window: a newer version is available, what is new in it, and the button Install update](docs/images/app-update.png)
 
-Click **Check for updates** on the **Settings** page. When there is a newer version on GitHub you see what is new, and
+Click **Check for updates** at the bottom left of the window. When there is a newer version on GitHub you see what is new, and
 **Install update** does the rest: it downloads the installer, closes LSC DJ Sync, installs the new version and opens it
 again. Stop the show first. The program only contacts GitHub when you click these buttons.
 
