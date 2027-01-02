@@ -1,5 +1,13 @@
 # Changelog
 
+## 3.2.2 (2027-01-02)
+
+**Changed**
+- **Check for updates** is now at the bottom left of the window, on every page, in the place of *Quit*. What it finds opens
+  in a window of its own, and installing is still a separate click.
+- To stop the program, close its window. Only when it runs in the browser or with `start.bat`, where closing that window
+  is not enough, there is a button **Quit LSC DJ Sync** on the Settings page.
+
 ## 3.2.1 (2026-12-28)
 
 **New**

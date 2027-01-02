@@ -159,10 +159,12 @@ class Window:
         self.window.events.loaded += self._loaded
         self.app.show_window = self.show
         self.app.choose_folder = self.choose_folder
+        self.app.own_window = True
         try:
             webview.start(gui="edgechromium", private_mode=False, storage_path=os.path.abspath("window"))
         finally:
             self.app.show_window = self.app.choose_folder = None
+            self.app.own_window = False
 
     def _loaded(self):
         log(f"window: page loaded after {time.monotonic() - self._opened:.1f} s")
@@ -250,7 +252,7 @@ def run_window(app, url):
     app.show_window = lambda: appmod.open_window(url)
     appmod.open_window(url)
     threading.Thread(target=message, daemon=True, args=(
-        f"LSC DJ Sync now runs in your browser, because {why}.\n\nTo stop it, click Quit in the app. "
+        f"LSC DJ Sync now runs in your browser, because {why}.\n\nTo stop it, click Quit LSC DJ Sync on the Settings page. "
         f"To get the normal window back, install the WebView2 Runtime from\n{WEBVIEW2_URL}",)).start()
     while not app.quit_event.wait(0.5):
         app.tick()

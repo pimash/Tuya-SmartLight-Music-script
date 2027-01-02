@@ -110,12 +110,14 @@ def test_window_closing(app):
 
 
 def test_without_webview2_the_app_opens_in_the_browser(app, monkeypatch):
+    """Closing the browser doesn't stop the program, so the Settings page then has a button for it."""
     opened = []
     monkeypatch.setattr(desktop, "webview2_installed", lambda: False)
     monkeypatch.setattr(desktop, "message", lambda text, *a: opened.append(text) or app.quit_event.set())
     monkeypatch.setattr(appmod, "open_window", opened.append)
     desktop.run_window(app, "http://localhost/x")
-    assert opened[0] == "http://localhost/x" and "WebView2" in opened[1]
+    assert opened[0] == "http://localhost/x" and "WebView2" in opened[1] and "on the Settings page" in opened[1]
+    assert app.state()["own_window"] is False
 
 
 def test_prepare_works_from_the_data_folder(in_tmp, monkeypatch):
